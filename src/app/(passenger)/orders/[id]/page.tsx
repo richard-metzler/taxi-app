@@ -185,9 +185,34 @@ export default function OrderPage() {
           <p className="mt-6 text-center text-[15px] leading-snug text-white/85">
             Your feedback will help us improve driving experience better
           </p>
-          {rated ? (
-            <Button variant="primary" className="mt-6 w-full" onClick={() => router.push("/home")}>Готово</Button>
-          ) : null}
+          <Button
+            variant={rated ? "primary" : "default"}
+            className={`mt-6 w-full ${rated ? "" : "border border-white/20 bg-white/10 text-white"}`}
+            onClick={() => router.push("/home")}
+          >
+            {rated ? "Готово" : "Новый заказ"}
+          </Button>
+        </section>
+      </main>
+    );
+  }
+
+  if (order.status === "cancelled") {
+    return (
+      <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
+        {/* Синий underglow снизу как в макете */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-[radial-gradient(ellipse_at_50%_100%,#4E8FE0_0%,#2C5DAA_45%,rgba(7,7,26,0)_78%)]" />
+
+        <TopBar onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
+
+        <section className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-6 pb-16 text-center">
+          <h2 className="text-[32px] font-bold leading-tight">Заказ отменён</h2>
+          <p className="max-w-xs text-[15px] leading-snug text-white/70">
+            Поездка отменена. Можно сразу оформить новую.
+          </p>
+          <Button variant="primary" className="mt-2 w-full max-w-xs !rounded-2xl" onClick={() => router.push("/home")}>
+            Новый заказ
+          </Button>
         </section>
       </main>
     );
