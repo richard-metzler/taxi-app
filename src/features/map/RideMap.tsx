@@ -95,6 +95,9 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   // сворачивании приходит порциями от ResizeObserver, карта ждёт итоговый размер.
   const lastFitRef = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
   const fitTimerRef = useRef<number | null>(null);
+  // Какой nonce внешней команды центрирования уже обработан — иначе сворачивание
+  // окна повторно запускало бы flyToBounds и перебивало автозум.
+  const flyToHandledRef = useRef<number | null>(null);
 
   // Актуальные колбэки для обработчиков Leaflet храним в ref, но обновляем его
   // вне рендера — во избежание чтения/записи ref во время рендера.
@@ -261,10 +264,36 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       if (props.pickup) pts.push([props.pickup.latitude, props.pickup.longitude]);
       if (props.destination) pts.push([props.destination.latitude, props.destination.longitude]);
       if (props.driver) pts.push([props.driver.latitude, props.driver.longitude]);
-      if (pts.length === 0) return;
-      const bounds = L.latLngBounds(pts);
       const collapsed = props.collapsed ?? false;
       const pad = props.focusPaddingBottom ?? 0;
+
+      const applyFit = (center: L.LatLng, targetZoom: number) => {
+        const last = lastFitRef.current;
+        if (
+          last &&
+          last.zoom === targetZoom &&
+          Math.abs(last.lat - center.lat) < 1e-7 &&
+          Math.abs(last.lng - center.lng) < 1e-7
+        ) {
+          return;
+        }
+        lastFitRef.current = { lat: center.lat, lng: center.lng, zoom: targetZoom };
+        // Плавный автозум при появлении маршрута и при сворачивании/разворачивании окна.
+        map.flyTo([center.lat, center.lng], targetZoom, { duration: 0.45, easeLinearity: 0.25 });
+      };
+
+      // До ввода адресов центрируемся на местоположении пользователя — иначе
+      // сворачивание окна вообще не меняло бы карту.
+      if (pts.length === 0 && props.userLocation) {
+        pts.push([props.userLocation.latitude, props.userLocation.longitude]);
+      }
+      // Автозум работает и без единой точки: свёрнутое окно — ближе, развёрнутое — дальше.
+      if (pts.length === 0) {
+        applyFit(map.getCenter(), collapsed ? 16 : 15);
+        return;
+      }
+
+      const bounds = L.latLngBounds(pts);
       const topInset = 130; // шапка + плашки над картой
       const horizontal = 36;
       // Окно не должно съедать карту целиком: под маршрут всегда остаётся полоса,
@@ -297,30 +326,19 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       // Центр bounds смещаем вверх от панели, чтобы маршрут оказался в свободной области.
       const centerPx = map.project(bounds.getCenter(), targetZoom);
       const shiftY = (topInset + visibleH / 2) - size.y / 2;
-      const center = map.unproject([centerPx.x, centerPx.y - shiftY], targetZoom);
-
-      const last = lastFitRef.current;
-      if (
-        last &&
-        last.zoom === targetZoom &&
-        Math.abs(last.lat - center.lat) < 1e-7 &&
-        Math.abs(last.lng - center.lng) < 1e-7
-      ) {
-        return;
-      }
-      lastFitRef.current = { lat: center.lat, lng: center.lng, zoom: targetZoom };
-      // Плавный автозум при появлении маршрута и при сворачивании/разворачивании окна.
-      map.flyTo([center.lat, center.lng], targetZoom, { duration: 0.45, easeLinearity: 0.25 });
+      applyFit(map.unproject([centerPx.x, centerPx.y - shiftY], targetZoom), targetZoom);
     }, 120);
     return () => {
       if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
     };
-  }, [props.fitKey, props.focusPaddingBottom, props.collapsed, props.route, props.pickup, props.destination, props.driver]);
+  }, [props.fitKey, props.focusPaddingBottom, props.collapsed, props.route, props.pickup, props.destination, props.driver, props.userLocation]);
 
   // Внешняя команда центрирования — тоже в видимую область выше панели.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !props.flyTo) return;
+    if (flyToHandledRef.current === props.flyTo.nonce) return;
+    flyToHandledRef.current = props.flyTo.nonce;
     // Когда есть маршрут, центрированием управляет эффект подгонки зума.
     if (props.route && props.route.length > 1) return;
     const p: L.LatLngExpression = [props.flyTo.point.latitude, props.flyTo.point.longitude];
