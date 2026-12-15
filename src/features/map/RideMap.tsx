@@ -25,6 +25,11 @@ export type RideMapProps = {
   layoutKey?: string | boolean;
   /** Высота перекрывающей карту панели в px — маршрут центрируется в свободной области выше неё. */
   focusPaddingBottom?: number;
+  /**
+   * Свёрнуто ли нижнее окно заказа. Развёрнутое окно уменьшает карту, чтобы целиком
+   * поместился маршрут; свёрнутое — увеличивает (зум выше на уровень).
+   */
+  collapsed?: boolean;
   /** Внешняя команда центрирования. */
   flyTo?: { point: LatLng; nonce: number } | null;
   className?: string;
@@ -86,6 +91,10 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   const routeRef = useRef<L.Polyline | null>(null);
   const driverRouteRef = useRef<L.Polyline | null>(null);
   const callbacksRef = useRef({ onPickupDragEnd: props.onPickupDragEnd, onMapClick: props.onMapClick });
+  // Последняя подгонка зума и таймер отложенного пересчёта: высота панели при
+  // сворачивании приходит порциями от ResizeObserver, карта ждёт итоговый размер.
+  const lastFitRef = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
+  const fitTimerRef = useRef<number | null>(null);
 
   // Актуальные колбэки для обработчиков Leaflet храним в ref, но обновляем его
   // вне рендера — во избежание чтения/записи ref во время рендера.
@@ -232,58 +241,81 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     }
   }, [props.route]);
 
-  // Подгонка границ и зума: маршрут и точки вписываются в свободную область карты
-  // (между шапкой и панелью ввода). Используем реальную высоту панели как нижний padding.
+  // Подгонка границ и зума (автозум): маршрут и точки вписываются в свободную область
+  // карты между шапкой и нижним окном заказа. Развёрнутое окно оставляет узкую полосу —
+  // карта «уменьшается», чтобы маршрут был виден целиком; свёрнутое окно освобождает
+  // больше места — карта плавно увеличивается.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const size = map.getSize();
-    if (size.x < 40 || size.y < 40) return;
-    const pts: L.LatLngExpression[] = [];
-    if (props.route && props.route.length > 1) {
-      for (const [lat, lng] of props.route) pts.push([lat, lng]);
-    }
-    if (props.pickup) pts.push([props.pickup.latitude, props.pickup.longitude]);
-    if (props.destination) pts.push([props.destination.latitude, props.destination.longitude]);
-    if (props.driver) pts.push([props.driver.latitude, props.driver.longitude]);
-    if (pts.length === 0) return;
-    const bounds = L.latLngBounds(pts);
-    const pad = props.focusPaddingBottom ?? 0;
-    const topInset = 130; // шапка + плашки над картой
-    const bottomInset = pad + 40; // панель ввода + запас
-    const horizontal = 36;
-    const visibleW = Math.max(80, size.x - horizontal * 2);
-    const visibleH = Math.max(80, size.y - topInset - bottomInset);
-    if (visibleH < 80) return;
+    if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
+    // Высота окна при сворачивании приходит порциями от ResizeObserver — дожидаемся
+    // итогового размера, чтобы не дёргать карту промежуточными подгонками.
+    fitTimerRef.current = window.setTimeout(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      const size = map.getSize();
+      if (size.x < 40 || size.y < 40) return;
+      const pts: L.LatLngExpression[] = [];
+      if (props.route && props.route.length > 1) {
+        for (const [lat, lng] of props.route) pts.push([lat, lng]);
+      }
+      if (props.pickup) pts.push([props.pickup.latitude, props.pickup.longitude]);
+      if (props.destination) pts.push([props.destination.latitude, props.destination.longitude]);
+      if (props.driver) pts.push([props.driver.latitude, props.driver.longitude]);
+      if (pts.length === 0) return;
+      const bounds = L.latLngBounds(pts);
+      const collapsed = props.collapsed ?? false;
+      const pad = props.focusPaddingBottom ?? 0;
+      const topInset = 130; // шапка + плашки над картой
+      const horizontal = 36;
+      // Окно не должно съедать карту целиком: под маршрут всегда остаётся полоса,
+      // иначе на узких экранах подгонка зума просто не запускалась.
+      const minVisibleH = 110;
+      const bottomInset = Math.min(pad + 40, Math.max(40, size.y - topInset - minVisibleH));
+      const visibleW = Math.max(80, size.x - horizontal * 2);
+      const visibleH = Math.max(60, size.y - topInset - bottomInset);
 
-    // Вычисляем зум, при котором bounds помещаются в видимую область.
-    let targetZoom = 15;
-    if (pts.length >= 2) {
-      const zoom = map.getBoundsZoom(bounds, false, L.point(0, 0));
-      const sw = map.project(bounds.getSouthWest(), zoom);
-      const ne = map.project(bounds.getNorthEast(), zoom);
-      const spanX = Math.max(1, Math.abs(ne.x - sw.x));
-      const spanY = Math.max(1, Math.abs(ne.y - sw.y));
-      const fitZoom = Math.min(
-        zoom,
-        zoom + Math.log2(visibleW / spanX),
-        zoom + Math.log2(visibleH / spanY),
-        16,
-      );
-      targetZoom = Math.max(0, fitZoom);
-    }
+      // Развёрнутое окно ограничивает зум сильнее (маршрут целиком в узкой полосе),
+      // свёрнутое разрешает подойти ближе — карта всегда увеличивается, а маршрут
+      // при этом остаётся в кадре.
+      const maxZoom = collapsed ? 17 : 16;
+      let targetZoom = collapsed ? 16 : 15;
+      if (pts.length >= 2) {
+        const zoom = map.getBoundsZoom(bounds, false, L.point(0, 0));
+        const sw = map.project(bounds.getSouthWest(), zoom);
+        const ne = map.project(bounds.getNorthEast(), zoom);
+        const spanX = Math.max(1, Math.abs(ne.x - sw.x));
+        const spanY = Math.max(1, Math.abs(ne.y - sw.y));
+        const fitZoom = Math.min(
+          zoom,
+          zoom + Math.log2(visibleW / spanX),
+          zoom + Math.log2(visibleH / spanY),
+          maxZoom,
+        );
+        targetZoom = Math.max(0, fitZoom);
+      }
 
-    // Центр bounds смещаем вниз на half видимой области, чтобы он оказался выше панели.
-    const centerPx = map.project(bounds.getCenter(), targetZoom);
-    const shiftY = (topInset + visibleH / 2) - size.y / 2;
-    const center = map.unproject([centerPx.x, centerPx.y - shiftY], targetZoom);
+      // Центр bounds смещаем вверх от панели, чтобы маршрут оказался в свободной области.
+      const centerPx = map.project(bounds.getCenter(), targetZoom);
+      const shiftY = (topInset + visibleH / 2) - size.y / 2;
+      const center = map.unproject([centerPx.x, centerPx.y - shiftY], targetZoom);
 
-    if (pts.length === 1) {
-      map.setView(center, targetZoom, { animate: false });
-    } else {
-      map.setView(center, targetZoom, { animate: false });
-    }
-  }, [props.fitKey, props.focusPaddingBottom, props.route, props.pickup, props.destination, props.driver]);
+      const last = lastFitRef.current;
+      if (
+        last &&
+        last.zoom === targetZoom &&
+        Math.abs(last.lat - center.lat) < 1e-7 &&
+        Math.abs(last.lng - center.lng) < 1e-7
+      ) {
+        return;
+      }
+      lastFitRef.current = { lat: center.lat, lng: center.lng, zoom: targetZoom };
+      // Плавный автозум при появлении маршрута и при сворачивании/разворачивании окна.
+      map.flyTo([center.lat, center.lng], targetZoom, { duration: 0.45, easeLinearity: 0.25 });
+    }, 120);
+    return () => {
+      if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
+    };
+  }, [props.fitKey, props.focusPaddingBottom, props.collapsed, props.route, props.pickup, props.destination, props.driver]);
 
   // Внешняя команда центрирования — тоже в видимую область выше панели.
   useEffect(() => {

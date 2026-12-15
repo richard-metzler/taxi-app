@@ -261,6 +261,7 @@ export default function HomePage() {
           fitKey={fitKey}
           flyTo={flyTo}
           focusPaddingBottom={panelHeight}
+          collapsed={sheetCollapsed || activeInput !== null}
         />
       </div>
 
