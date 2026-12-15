@@ -68,12 +68,20 @@ async function bodyText(f) {
   return (await f.textContent("body").catch(() => "")) || "";
 }
 
-/** MAX-онбординг: имя → /api/auth/max → /home. */
+/**
+ * Вход в приложение: тихий вход по MAX initData может сразу открыть /home.
+ * Если тихий вход недоступен (например, после явного выхода) — заполняем онбординг.
+ */
 async function onboard(f, mock) {
-  await f.waitForSelector('input[placeholder="Ваше имя"]', { timeout: 40_000 });
-  await f.fill('input[placeholder="Ваше имя"]', TEST_NAME);
-  await f.click('button:has-text("Продолжить")');
-  await f.waitForSelector("text=Построить маршрут", { timeout: 25_000 });
+  const entry = await Promise.race([
+    f.waitForSelector('input[placeholder="Ваше имя"]', { timeout: 40_000 }).then(() => "onboarding"),
+    f.waitForSelector("text=Построить маршрут", { timeout: 40_000 }).then(() => "home"),
+  ]);
+  if (entry === "onboarding") {
+    await f.fill('input[placeholder="Ваше имя"]', TEST_NAME);
+    await f.click('button:has-text("Продолжить")');
+    await f.waitForSelector("text=Построить маршрут", { timeout: 25_000 });
+  }
 
   const leaked = await f.evaluate((initData) => {
     let values = window.name;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api";
 import { useSession } from "@/shared/session";
 import { clearStoredRole, type AppRole } from "@/shared/role";
+import { disableMaxAutoLogin } from "@/shared/max-login";
 import { normalizePhone } from "@/core/phone";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordPolicyError } from "@/core/password-policy";
 import { DRIVER_CLASSES, validateVehicle, type DriverClassId } from "@/core/vehicle";
@@ -243,7 +244,7 @@ export function LoginFlow({ role, notice }: Props) {
             <button
               type="button"
               id="auth-change-role"
-              onClick={() => { localStorage.setItem("max_auto_login_disabled", "true"); changeRole(); }}
+              onClick={() => { disableMaxAutoLogin(); changeRole(); }}
               disabled={busy}
               className="text-xs font-bold text-[#FFC400] underline underline-offset-4 disabled:opacity-50"
             >

@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, getLoginEpoch, UNAUTHORIZED_EVENT } from "./api";
-import { homePathForRole, isAppRole, setStoredRole } from "./role";
+import { isAppRole, setStoredRole } from "./role";
+import { disableMaxAutoLogin } from "./max-login";
 import type { UserProfile } from "./types";
 
 type Toast = { id: string; title: string; body: string; orderId?: string };
@@ -16,7 +17,7 @@ type SessionContextValue = {
   /** Обновление профиля (имя, навигатор). */
   setUser: (u: UserProfile) => void;
   refresh: () => Promise<void>;
-  /** Выход. По умолчанию остаётся в разделе своей роли; `to` задаёт другой адрес (например, "/" для смены роли). */
+  /** Выход. По умолчанию ведёт на онбординг без тихого входа; `to` задаёт другой адрес (например, "/?switch=true" для смены роли). */
   signOut: (options?: { to?: string }) => Promise<void>;
   notify: (title: string, body: string) => void;
 };
@@ -144,14 +145,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(
     async (options?: { to?: string }) => {
-      const role = userRef.current?.role;
+      // Явный выход не должен сразу завершаться тихим входом через MAX.
+      disableMaxAutoLogin();
       try {
         await api.auth.logout();
       } finally {
         setUserState(null);
-        // Обычный выход остаётся в разделе своей роли (вход появится на месте страницы, без полной
-        // перезагрузки); в корень, к выбору роли, ведёт только явная смена роли.
-        router.replace(options?.to ?? (isAppRole(role) ? homePathForRole(role) : "/"));
+        // После выхода показываем онбординг, а не раздел роли: без сессии он всё равно
+        // недоступен. `loggedOut` переживает перезагрузку, даже если хранилище заблокировано.
+        // К выбору роли ведёт только явная смена роли.
+        router.replace(options?.to ?? "/?loggedOut=1");
       }
     },
     [router],

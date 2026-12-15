@@ -209,7 +209,12 @@ export async function signInWithPassword(input: { phone: unknown; password: unkn
   return issueSession(user);
 }
 
-export async function signInWithMax(maxUserId: string, role: AccountRole, name?: string): Promise<SignInResult> {
+/**
+ * Вход через MAX. `role` передаётся только при явном выборе роли: тихий вход
+ * (при запуске приложения) не должен менять роль учётной записи и, например,
+ * снимать водителя с линии.
+ */
+export async function signInWithMax(maxUserId: string, role?: AccountRole, name?: string): Promise<SignInResult> {
   // Имя приходит из проверенного initData, но всё равно ограничиваем длину (defense-in-depth).
   const safeName = typeof name === "string" ? Array.from(name.trim()).slice(0, 60).join("") : undefined;
   const phone = `max_${maxUserId}`;
@@ -222,20 +227,29 @@ export async function signInWithMax(maxUserId: string, role: AccountRole, name?:
     await db.update(users).set(updates).where(eq(users.id, existing.id));
     if (safeName) existing.name = safeName;
     user = existing;
+
+    // Роль меняем только по явному запросу. Без роли сохраняем текущую;
+    // для водителя заодно убеждаемся, что профиль водителя существует.
+    if (role && existing.role !== role) {
+      await setUserRole(user.id, role);
+      user.role = role;
+    } else if (!role && existing.role === "driver") {
+      await setUserRole(user.id, "driver");
+    }
   } else {
+    const initialRole = role ?? "passenger";
     const userName = safeName || "Пользователь MAX";
     const [created] = await db.insert(users).values({
       phone,
       name: userName,
       passwordHash: null,
-      role,
+      role: initialRole,
       navigator: "yandex",
     }).returning();
     user = created;
+    await setUserRole(user.id, initialRole);
+    user.role = initialRole;
   }
-
-  await setUserRole(user.id, role);
-  user.role = role;
 
   return issueSession(user);
 }

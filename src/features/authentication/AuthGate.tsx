@@ -1,22 +1,26 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "@/shared/session";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import type { AppRole } from "@/shared/role";
 
 export function AuthGate({ children, role }: { children: ReactNode; role: AppRole }) {
   const { user, loading } = useSession();
+  const router = useRouter();
 
   useEffect(() => {
     if (loading) return;
 
     // 🚀 Если нет пользователя или его роль не совпадает с требуемой,
-    // просто выкидываем на главную страницу (онбординг или выбор роли).
+    // возвращаемся на главную (тихий вход или онбординг).
+    // Переход клиентский: полная перезагрузка потеряла бы сессию из памяти,
+    // когда браузер блокирует localStorage.
     if (!user || user.role !== role) {
-      window.location.replace("/");
+      router.replace("/");
     }
-  }, [user, loading, role]);
+  }, [user, loading, role, router]);
 
   // Пока сессия не загружена (и во время перенаправления) показываем стартовый экран.
   if (loading || !user || user.role !== role) {

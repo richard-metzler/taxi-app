@@ -4,7 +4,9 @@ import { useState } from "react";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
 import type { AppRole } from "@/shared/role";
+import type { UserProfile } from "@/shared/types";
 import { setSessionToken } from "@/shared/api";
+import { enableMaxAutoLogin } from "@/shared/max-login";
 
 /** Минимальный интерфейс MAX Bridge: unsafe-данные — только для подсказок в интерфейсе. */
 type MaxWebApp = {
@@ -21,7 +23,7 @@ const OPTIONS: { role: AppRole; icon: string; title: string; text: string }[] = 
   { role: "driver", icon: "🚖", title: "Я водитель", text: "Принимать заказы и возить пассажиров" },
 ];
 
-export function RoleSelect({ onChoose }: { onChoose: (role: AppRole) => void }) {
+export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserProfile) => void }) {
   const [loading, setLoading] = useState<AppRole | null>(null);
   const [nameHint, setNameHint] = useState("");
 
@@ -45,7 +47,7 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole) => void }) 
   };
 
   const handleSelect = async (role: AppRole) => {
-    localStorage.removeItem("max_auto_login_disabled");
+    enableMaxAutoLogin();
     setLoading(role);
     try {
       const webApp = await ensureWebApp();
@@ -61,13 +63,17 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole) => void }) 
         // На сервер уходит только подписанная строка; initDataUnsafe используется для подсказки.
         body: JSON.stringify({ initData, role }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: UserProfile;
+        token?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.user) {
         throw new Error(data.error?.message || "Ошибка входа");
       }
       // Сессия должна работать и без cookie (прокси превью их удаляет).
       if (typeof data.token === "string") setSessionToken(data.token);
-      onChoose(role);
+      onChoose(role, data.user);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Ошибка");
     } finally {

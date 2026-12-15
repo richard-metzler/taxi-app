@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/shared/session";
 import { setSessionToken } from "@/shared/api";
+import { homePathForRole, isAppRole } from "@/shared/role";
+import { enableMaxAutoLogin, isMaxAutoLoginDisabled } from "@/shared/max-login";
 import { Spinner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { BrandMark } from "@/core/widgets/BrandMark";
-import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
+import { GlassCard, TuberBackdrop } from "@/core/widgets/TuberUI";
 import { RoleSelect } from "@/features/authentication/RoleSelect";
+import type { UserProfile } from "@/shared/types";
 
 /** Минимальный интерфейс MAX Bridge: unsafe-данные — только для подсказок в интерфейсе. */
 type MaxWebApp = {
@@ -20,10 +23,75 @@ function getWebApp(): MaxWebApp | undefined {
   return (window as Window & { WebApp?: MaxWebApp }).WebApp;
 }
 
+/**
+ * Подписанный initData из MAX: сначала из SDK, затем из запасных источников.
+ * SDK кладёт его в sessionStorage и читает из хэша URL, поэтому вход не должен
+ * зависеть от того, успел ли загрузиться внешний скрипт и доступно ли хранилище.
+ */
+function readMaxInitData(): string | null {
+  try {
+    const fromSdk = getWebApp()?.initData;
+    if (fromSdk) return fromSdk;
+  } catch {
+    // SDK мог не инициализироваться — пробуем запасные источники.
+  }
+
+  try {
+    const stored = window.sessionStorage.getItem("WebAppData");
+    if (stored) return stored;
+  } catch {
+    // Хранилище недоступно — пробуем хэш.
+  }
+
+  const parseHash = (hash: string): string | null => {
+    try {
+      return new URLSearchParams(hash.replace(/^#/, "")).get("WebAppData");
+    } catch {
+      return null;
+    }
+  };
+
+  try {
+    const fromLocation = parseHash(window.location.hash);
+    if (fromLocation) return fromLocation;
+    const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (entry?.name) {
+      const fromEntry = parseHash(new URL(entry.name).hash);
+      if (fromEntry) return fromEntry;
+    }
+  } catch {
+    // Нет доступа к history API.
+  }
+  return null;
+}
+
+/** MAX SDK инициализирует WebApp не мгновенно — ждём подписанный initData. */
+function waitForInitData(timeoutMs = 3000): Promise<string | null> {
+  return new Promise((resolve) => {
+    const startedAt = Date.now();
+    const check = () => {
+      const initData = readMaxInitData();
+      if (initData) return resolve(initData);
+      if (Date.now() - startedAt >= timeoutMs) return resolve(null);
+      setTimeout(check, 100);
+    };
+    check();
+  });
+}
+
+type MaxAuthResponse = {
+  user?: UserProfile;
+  token?: string;
+  error?: { code?: string; message?: string };
+};
+
 export default function LandingPage() {
   const router = useRouter();
-  const { user, loading } = useSession();
+  const { user, loading, completeSignIn } = useSession();
   const [isSwitching, setIsSwitching] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false);
+  const [switchChecked, setSwitchChecked] = useState(false);
+  const [restoring, setRestoring] = useState(true);
 
   // Состояния для онбординга
   const [name, setName] = useState("");
@@ -31,13 +99,21 @@ export default function LandingPage() {
   const [idHint, setIdHint] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [autoLoginError, setAutoLoginError] = useState("");
+  const autoLoginStarted = useRef(false);
 
   // Проверяем, пришли ли мы на страницу для смены роли
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const switching = params.get("switch") === "true";
-    void Promise.resolve().then(() => setIsSwitching(switching));
+    const leftAccount = params.get("loggedOut") === "1";
+    // setState после await — чтобы не вызывать каскадные рендеры прямо в эффекте.
+    void Promise.resolve().then(() => {
+      setIsSwitching(switching);
+      setLoggedOut(leftAccount);
+      setSwitchChecked(true);
+    });
   }, []);
 
   // Имя и ID из initDataUnsafe показываем как подсказку; на сервер уйдёт подписанный initData.
@@ -53,15 +129,78 @@ export default function LandingPage() {
     });
   }, []);
 
-  // АВТО-ВХОД: Если пользователь есть и мы не меняем роль — кидаем в его кабинет
+  /**
+   * Запуск приложения:
+   * 1. Сессия уже есть — сразу в раздел роли.
+   * 2. Явная смена роли — показываем выбор роли.
+   * 3. Сессии нет — тихий вход по подписанному initData от MAX (без повторного ввода имени).
+   * 4. MAX недоступен, вход отключён после выхода или адрес содержит `loggedOut` — онбординг.
+   * Все переходы клиентские: полная перезагрузка стёрла бы сессию из памяти,
+   * если браузер блокирует localStorage.
+   */
   useEffect(() => {
-    if (loading) return;
-    if (isSwitching) return; // Если меняем роль, ничего не делаем
+    if (loading || !switchChecked) return;
+
+    if (isSwitching) {
+      void Promise.resolve().then(() => setRestoring(false));
+      return;
+    }
 
     if (user) {
-      window.location.replace(user.role === "driver" ? "/driver" : "/home");
+      router.replace(homePathForRole(isAppRole(user.role) ? user.role : "passenger"));
+      return;
     }
-  }, [user, loading, isSwitching]);
+
+    if (autoLoginStarted.current) return;
+    autoLoginStarted.current = true;
+
+    if (isMaxAutoLoginDisabled() || loggedOut) {
+      void Promise.resolve().then(() => setRestoring(false));
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      const initData = await waitForInitData();
+      if (cancelled) return;
+      if (!initData) {
+        setRestoring(false);
+        return;
+      }
+      try {
+        const res = await fetch("/api/auth/max", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // Роль не передаём: сервер сохранит текущую роль учётной записи.
+          body: JSON.stringify({ initData }),
+        });
+        const data = (await res.json().catch(() => ({}))) as MaxAuthResponse;
+        if (cancelled) return;
+        if (!res.ok || !data.user) {
+          // Причина видна на экране онбординга — иначе сбой тихого входа неотличим
+          // от обычного запуска вне MAX.
+          console.warn("[max-login] тихий вход не удался:", data.error?.code ?? res.status, data.error?.message ?? "");
+          setAutoLoginError(data.error?.message || "Не удалось войти автоматически. Попробуйте ещё раз.");
+          setRestoring(false);
+          return;
+        }
+        // Cookie может быть срезана прокси превью — сессия должна выжить через тело RPC.
+        if (typeof data.token === "string") setSessionToken(data.token);
+        completeSignIn(data.user);
+        router.replace(homePathForRole(isAppRole(data.user.role) ? data.user.role : "passenger"));
+      } catch {
+        if (!cancelled) {
+          console.warn("[max-login] тихий вход не удался: ошибка сети");
+          setAutoLoginError("Не удалось связаться с сервером. Попробуйте ещё раз.");
+          setRestoring(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, switchChecked, user, isSwitching, loggedOut, completeSignIn, router]);
 
   // Обработка онбординга (ввод имени)
   const handleOnboard = async (e?: React.FormEvent) => {
@@ -71,53 +210,41 @@ export default function LandingPage() {
     setError("");
 
     try {
-      const initData = getWebApp()?.initData;
+      const initData = readMaxInitData();
       if (!initData) throw new Error("Откройте приложение через MAX, чтобы продолжить");
 
       const res = await fetch("/api/auth/max", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData, role: "passenger", name: name.trim() }),
+        // Роль не передаём: сервер сохранит роль существующей учётной записи,
+        // а новую создаст пассажиром.
+        body: JSON.stringify({ initData, name: name.trim() }),
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as MaxAuthResponse;
+      if (!res.ok || !data.user) {
         throw new Error(data.error?.message || "Ошибка сохранения. Попробуйте ещё раз.");
       }
       // Cookie может быть срезана прокси превью — сессия должна выжить через тело RPC.
       if (typeof data.token === "string") setSessionToken(data.token);
-
-      router.push("/home");
+      // Ручной вход снова разрешает тихий вход при следующих запусках.
+      enableMaxAutoLogin();
+      completeSignIn(data.user);
+      router.replace(homePathForRole(isAppRole(data.user.role) ? data.user.role : "passenger"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка сохранения");
       setIsSubmitting(false);
     }
   };
 
-  // Обработка смены роли
-  const handleSwitchRole = async (role: "passenger" | "driver") => {
-    try {
-      const initData = getWebApp()?.initData;
-      if (!initData) {
-        alert("Не удалось получить данные MAX. Откройте приложение через MAX.");
-        return;
-      }
-      const res = await fetch("/api/auth/max", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData, role }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error?.message || "Ошибка смены роли");
-      if (typeof data.token === "string") setSessionToken(data.token);
-      router.push(role === "passenger" ? "/home" : "/driver");
-    } catch (err) {
-      console.error(err);
-    }
+  // Выбор роли уже выполнил вход через MAX; обновляем сессию и переходим в раздел.
+  const handleSwitchRole = (role: "passenger" | "driver", signedIn: UserProfile) => {
+    completeSignIn(signedIn);
+    router.replace(role === "passenger" ? "/home" : "/driver");
   };
 
-  // Пока проверяется сессия — стартовый экран с логотипом.
-  if (loading || (user && !isSwitching)) {
+  // Пока проверяется сессия или выполняется тихий вход — стартовый экран с логотипом.
+  if (loading || !switchChecked || restoring || (user && !isSwitching)) {
     return <SplashScreen />;
   }
 
@@ -130,11 +257,6 @@ export default function LandingPage() {
   return (
     <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
       <TuberBackdrop />
-
-      {/* Оранжевая 3D-машина — как в эталоне, законтентным слоем */}
-      <div className="pointer-events-none absolute -bottom-16 left-1/2 z-0 h-[260px] w-[380px] max-w-[110%] -translate-x-1/2">
-        <TaxiArt view="front" className="h-full w-full" />
-      </div>
 
       <div className="relative z-10 flex flex-1 flex-col px-6 pb-14 pt-12">
         {/* Крупный логотип «рядом» */}
@@ -152,6 +274,11 @@ export default function LandingPage() {
           <p className="mt-2 text-sm leading-snug text-white/70">
             Как тебя зовут? Это имя будут видеть водители.
           </p>
+          {autoLoginError ? (
+            <p className="mt-3 rounded-xl border border-[#FFC400]/35 bg-[#FFC400]/10 px-3 py-2 text-xs font-semibold text-[#FFC400]" role="status">
+              Автовход не сработал: {autoLoginError}
+            </p>
+          ) : null}
           {idHint ? <p className="mt-2 text-xs font-medium text-[#FFC400]">MAX ID: {idHint}</p> : null}
 
           <form onSubmit={handleOnboard} className="mt-6 flex flex-col gap-4">
