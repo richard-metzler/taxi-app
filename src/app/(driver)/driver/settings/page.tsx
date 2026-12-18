@@ -18,7 +18,7 @@ const NAVIGATORS = Object.keys(NAVIGATOR_TEXT) as UserProfile["navigator"][];
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <GlassCard className="overflow-hidden p-5">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FFC400]">{title}</h2>
+      <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c4dfe6]">{title}</h2>
       <div className="mt-2 divide-y divide-white/15">{children}</div>
     </GlassCard>
   );
@@ -32,7 +32,7 @@ function Row({ icon, label, value }: { icon: string; label: string; value?: stri
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-white">{label}</span>
-        {value ? <span className="block truncate text-xs text-white/65">{value}</span> : null}
+        {value ? <span className="block truncate text-xs text-white/85">{value}</span> : null}
       </span>
     </div>
   );
@@ -103,7 +103,7 @@ export default function DriverSettingsPage() {
   const vehicle = profile?.vehicle;
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col bg-[#07071A] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col bg-[#003b46] text-white">
       <TuberBackdrop />
 
       <TuberHeader onBack={() => router.back()} onProfile={() => router.push("/driver/settings")} />
@@ -113,14 +113,14 @@ export default function DriverSettingsPage() {
       <div className="relative z-10 flex flex-1 flex-col gap-4 px-4 pb-4 pt-6">
         {/* Шапка профиля: знак «Р», имя и телефон */}
         <GlassCard className="flex items-center gap-4 p-5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#FFC400] ring-2 ring-white/40">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#c4dfe6] ring-2 ring-white/40">
             <BrandMark className="h-10 w-10" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xl font-bold text-white">{name || user.name}</span>
-            <span className="mt-0.5 block text-sm text-white/70">{formatPhone(user.phone)}</span>
+            <span className="mt-0.5 block text-sm text-white/85">{formatPhone(user.phone)}</span>
           </span>
-          <span className="shrink-0 rounded-full border border-[#FFC400]/50 bg-[#FFC400]/15 px-3 py-1 text-xs font-semibold text-[#FFC400]">
+          <span className="shrink-0 rounded-full border border-[#66a5ad]/50 bg-[#66a5ad]/15 px-3 py-1 text-xs font-semibold text-[#c4dfe6]">
             Водитель
           </span>
         </GlassCard>
@@ -130,7 +130,7 @@ export default function DriverSettingsPage() {
           <div className="flex flex-col gap-2 py-3">
             <input
               id="driver-name"
-              className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-base text-white outline-none transition placeholder:text-white/45 focus:border-[#FFC400] focus:bg-white/15"
+              className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-base text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad] focus:bg-white/15"
               value={name}
               maxLength={60}
               aria-label="Имя"
@@ -145,7 +145,7 @@ export default function DriverSettingsPage() {
             >
               Сохранить имя
             </Button>
-            {saved ? <div className="text-center text-sm font-semibold text-[#7BE8A6]">Сохранено</div> : null}
+            {saved ? <div className="text-center text-sm font-semibold text-[#c4dfe6]">Сохранено</div> : null}
           </div>
           <Row icon="📱" label="Телефон" value={formatPhone(user.phone)} />
         </Group>
@@ -160,19 +160,19 @@ export default function DriverSettingsPage() {
                 <span className="block truncate text-sm font-semibold text-white">
                   {vehicle.brand} {vehicle.model}
                 </span>
-                <span className="block truncate text-xs text-white/65">
+                <span className="block truncate text-xs text-white/85">
                   {vehicle.color.toLowerCase()} · {vehicle.plate} · {vehicle.tariffName}
                 </span>
               </span>
             </div>
           ) : (
-            <div className="py-3 text-sm text-white/65">Загрузка…</div>
+            <div className="py-3 text-sm text-white/85">Загрузка…</div>
           )}
         </Group>
 
         {/* Карта и навигатор */}
         <Group title="Карта и навигатор">
-          <div className="py-3 text-xs leading-snug text-white/60">
+          <div className="py-3 text-xs leading-snug text-white/85">
             Выбранный навигатор открывается кнопкой «Открыть в навигаторе» в заказе, а его карта показывается на главном экране.
           </div>
           {NAVIGATORS.map((n) => (
@@ -188,7 +188,7 @@ export default function DriverSettingsPage() {
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{NAVIGATOR_TEXT[n]}</span>
               {user.navigator === n ? (
-                <span className="text-lg font-bold text-[#FFC400]" aria-label="Выбрано">✓</span>
+                <span className="text-lg font-bold text-[#c4dfe6]" aria-label="Выбрано">✓</span>
               ) : null}
             </button>
           ))}
@@ -217,7 +217,7 @@ export default function DriverSettingsPage() {
               type="button"
               onClick={() => void leave(false)}
               disabled={signingOut}
-              className="flex-1 text-left text-base font-semibold text-[#FF5A5A] transition-opacity disabled:opacity-50"
+              className="flex-1 text-left text-base font-semibold text-[#c4dfe6] transition-opacity disabled:opacity-50"
             >
               Выйти из аккаунта
             </button>

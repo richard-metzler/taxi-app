@@ -83,10 +83,10 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
       <TuberBackdrop />
 
-      {/* Оранжевая машина на фоне, как в эталоне */}
+      {/* Машина в фирменных цветах на фоне */}
       <div className="pointer-events-none absolute -bottom-14 left-1/2 z-0 h-56 w-[360px] max-w-[110%] -translate-x-1/2 opacity-90">
         <TaxiArt view="top" className="h-full w-full" />
       </div>
@@ -98,10 +98,10 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
         </div>
 
         <GlassCard className="mt-10 p-6">
-          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#FFC400]" aria-hidden="true" />
+          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#c4dfe6]" aria-hidden="true" />
           <div className="mt-4 text-center" aria-label="Выбор роли">
             <h1 className="text-[28px] font-bold leading-tight">Кто вы?</h1>
-            <p className="mt-2 text-sm leading-snug text-white/70">
+            <p className="mt-2 text-sm leading-snug text-white/85">
               {nameHint
                 ? `${nameHint}, выберите роль — в следующий раз приложение откроется сразу.`
                 : "Выберите роль — в следующий раз приложение откроется сразу."}
@@ -118,29 +118,29 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
                 disabled={loading !== null}
                 className="group flex min-h-24 items-center gap-4 rounded-[22px] border border-white/20 bg-white/10 p-4 text-left backdrop-blur-xl transition disabled:opacity-50"
               >
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FFC400]/15 text-3xl" aria-hidden="true">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#66a5ad]/15 text-3xl" aria-hidden="true">
                   {option.icon}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-bold text-white">{option.title}</span>
-                  <span className="block text-sm leading-snug text-white/70">{option.text}</span>
+                  <span className="block text-sm leading-snug text-white/85">{option.text}</span>
                 </span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFC400] text-lg font-bold text-[#07071A]" aria-hidden="true">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#c4dfe6] text-lg font-bold text-[#003b46]" aria-hidden="true">
                   →
                 </span>
               </button>
             ))}
           </div>
 
-          <p className="mt-5 text-center text-xs text-white/55">
+          <p className="mt-5 text-center text-xs text-white/85">
             Роль можно сменить на экране входа или в настройках.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-white/10 pt-4 text-sm">
-            <Link href="/login" className="font-bold text-[#FFC400] underline underline-offset-4">
+            <Link href="/login" className="font-bold text-[#c4dfe6] underline underline-offset-4">
               Вход по паролю
             </Link>
             <span className="text-white/30" aria-hidden="true">·</span>
-            <Link href="/login?role=driver" className="font-bold text-[#FFC400] underline underline-offset-4">
+            <Link href="/login?role=driver" className="font-bold text-[#c4dfe6] underline underline-offset-4">
               Водителю
             </Link>
           </div>

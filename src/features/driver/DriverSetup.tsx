@@ -29,12 +29,12 @@ const compressImage = async (file: File): Promise<string> => {
 };
 
 const FIELD =
-  "w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#FFC400]/70";
+  "w-full rounded-2xl border border-[#66a5ad]/35 bg-[#003b46]/45 px-4 py-3 text-base text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad]";
 const LABEL = "mb-1 block text-sm font-bold text-white";
 const FILE_INPUT =
-  "w-full text-sm text-white/70 file:mr-4 file:rounded-xl file:border-0 file:bg-[#FFC400]/15 file:px-4 file:py-2 file:text-sm file:font-bold file:text-[#FFC400] hover:file:bg-[#FFC400]/25";
+  "w-full text-sm text-white/85 file:mr-4 file:rounded-xl file:border-0 file:bg-[#66a5ad]/15 file:px-4 file:py-2 file:text-sm file:font-bold file:text-[#c4dfe6] hover:file:bg-[#66a5ad]/25";
 
-/** Анкета водителя: тёмная форма, жёлтая CTA и оранжевая 3D-машина. */
+/** Анкета водителя: форма в палитре приложения, светлая CTA и 3D-машина. */
 export function DriverSetup({ onComplete }: { onComplete: () => void }) {
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
@@ -93,7 +93,7 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
       <TuberBackdrop />
       <TaxiArt view="front" className="pointer-events-none absolute -bottom-6 left-1/2 z-0 h-52 w-80 -translate-x-1/2 opacity-25" />
 
@@ -103,10 +103,10 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
         <div className="flex flex-1 flex-col px-4 pb-6 pt-5">
           <GlassCard className="p-6">
             <h1 className="mb-2 text-2xl font-black text-white">Данные водителя</h1>
-            <p className="mb-6 text-sm text-white/70">Заполните информацию. Она уйдёт на модерацию администратору.</p>
+            <p className="mb-6 text-sm text-white/85">Заполните информацию. Она уйдёт на модерацию администратору.</p>
 
             {error && (
-              <div className="mb-4 rounded-2xl border border-red-400/40 bg-red-500/15 p-3 text-sm text-red-300" role="alert">
+              <div className="mb-4 rounded-2xl border border-[#66a5ad]/55 bg-[#003b46]/55 p-3 text-sm text-[#c4dfe6]" role="alert">
                 {error}
               </div>
             )}
@@ -135,9 +135,9 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
               <div>
                 <label className={LABEL}>Класс автомобиля</label>
                 <select className={FIELD} value={vehicleClass} onChange={(e) => setVehicleClass(e.target.value)}>
-                  <option value="econom" className="bg-[#16191f] text-white">Эконом</option>
-                  <option value="comfort" className="bg-[#16191f] text-white">Комфорт</option>
-                  <option value="business" className="bg-[#16191f] text-white">Бизнес</option>
+                  <option value="econom" className="bg-[#07575b] text-white">Эконом</option>
+                  <option value="comfort" className="bg-[#07575b] text-white">Комфорт</option>
+                  <option value="business" className="bg-[#07575b] text-white">Бизнес</option>
                 </select>
               </div>
 
@@ -153,7 +153,7 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#FFC400] text-base font-extrabold text-[#1a1200] shadow-[0_0_22px_rgba(255,196,0,0.3)] disabled:opacity-50"
+                className="mt-2 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#c4dfe6] text-base font-extrabold text-[#003b46] shadow-[0_0_22px_rgba(102,165,173,0.3)] disabled:opacity-50"
               >
                 {loading ? "Отправляем…" : "Отправить на модерацию"}
               </button>

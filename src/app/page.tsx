@@ -256,7 +256,7 @@ export default function LandingPage() {
 
   // Онбординг (если пользователя нет в базе)
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
       <TuberBackdrop />
 
       <div className="relative z-10 flex flex-1 flex-col px-6 pb-14 pt-12">
@@ -264,27 +264,27 @@ export default function LandingPage() {
         <div className="flex flex-col items-center">
           <BrandMark className="h-20 w-20 drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]" />
           <h1 className="mt-2 text-[46px] font-black leading-none tracking-tight">рядом</h1>
-          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.28em] text-[#FFC400]">
+          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.28em] text-[#c4dfe6]">
             такси на связи
           </p>
         </div>
 
         <GlassCard className="mt-10 p-6">
-          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#FFC400]" aria-hidden="true" />
+          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#c4dfe6]" aria-hidden="true" />
           <h2 className="mt-4 text-[26px] font-bold leading-tight">Давай знакомиться</h2>
-          <p className="mt-2 text-sm leading-snug text-white/70">
+          <p className="mt-2 text-sm leading-snug text-white/85">
             Как тебя зовут? Это имя будут видеть водители.
           </p>
           {autoLoginError ? (
-            <p className="mt-3 rounded-xl border border-[#FFC400]/35 bg-[#FFC400]/10 px-3 py-2 text-xs font-semibold text-[#FFC400]" role="status">
+            <p className="mt-3 rounded-xl border border-[#66a5ad]/35 bg-[#66a5ad]/10 px-3 py-2 text-xs font-semibold text-[#c4dfe6]" role="status">
               Автовход не сработал: {autoLoginError}
             </p>
           ) : null}
-          {idHint ? <p className="mt-2 text-xs font-medium text-[#FFC400]">MAX ID: {idHint}</p> : null}
+          {idHint ? <p className="mt-2 text-xs font-medium text-[#c4dfe6]">MAX ID: {idHint}</p> : null}
 
           <form onSubmit={handleOnboard} className="mt-6 flex flex-col gap-4">
             {error ? (
-              <div className="rounded-2xl border border-danger/40 bg-danger/15 px-4 py-3 text-sm text-danger" role="alert">
+              <div className="rounded-2xl border border-[#66a5ad]/55 bg-[#003b46]/55 px-4 py-3 text-sm text-[#c4dfe6]" role="alert">
                 {error}
               </div>
             ) : null}
@@ -297,13 +297,13 @@ export default function LandingPage() {
                 if (e.key === "Enter") { e.preventDefault(); handleOnboard(); }
               }}
               aria-label="Ваше имя"
-              className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-4 text-center text-lg text-white outline-none transition placeholder:text-white/45 focus:border-[#FFC400] focus:bg-white/15"
+              className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-4 text-center text-lg text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad] focus:bg-white/15"
             />
             <button
               type="button"
               onClick={() => handleOnboard()}
               disabled={isSubmitting}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FFC400] px-5 py-4 text-base font-bold text-[#07071A] shadow-[0_12px_30px_rgba(255,196,0,0.28)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#c4dfe6] px-5 py-4 text-base font-bold text-[#003b46] shadow-[0_12px_30px_rgba(102,165,173,0.28)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? <Spinner className="h-5 w-5" /> : null}
               Продолжить
@@ -312,16 +312,16 @@ export default function LandingPage() {
         </GlassCard>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm">
-          <Link href="/login" className="font-bold text-[#FFC400] underline underline-offset-4">
+          <Link href="/login" className="font-bold text-[#c4dfe6] underline underline-offset-4">
             Войти по телефону и паролю
           </Link>
           <span className="text-white/30" aria-hidden="true">·</span>
-          <Link href="/login?role=driver" className="font-bold text-[#FFC400] underline underline-offset-4">
+          <Link href="/login?role=driver" className="font-bold text-[#c4dfe6] underline underline-offset-4">
             Я водитель
           </Link>
         </div>
 
-        <p className="mt-auto pt-8 text-center text-xs leading-snug text-white/50">
+        <p className="mt-auto pt-8 text-center text-xs leading-snug text-white/85">
           Продолжая, вы соглашаетесь с правилами сервиса
         </p>
       </div>

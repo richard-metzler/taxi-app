@@ -32,6 +32,14 @@ export type DriverOrderView = {
   routeGeometry: [number, number][];
   passenger: { name: string; phone: string };
   createdAt: string;
+  /** Серверная метка прибытия водителя в точку подачи. */
+  arrivedAt: string | null;
+  /** Серверная метка «Выхожу» от пассажира. */
+  passengerExitingAt: string | null;
+  /** Расстояние от текущей позиции водителя до точки подачи. */
+  distanceToPickupMeters: number | null;
+  /** Можно ли сейчас нажать «Прибыл» (учитывает радиус 200 м). */
+  canArrive: boolean;
   nextAction: { action: Exclude<DriverAction, "decline">; label: string } | null;
   canDecline: boolean;
 };
@@ -39,6 +47,8 @@ export type DriverOrderView = {
 export type DriverStateView = {
   driver: DriverProfileView;
   currentOrder: DriverOrderView | null;
+  /** Серверное время ответа для синхронизации таймера ожидания. */
+  serverNow: string;
 };
 
 /** Заказ, доступный для принятия. */

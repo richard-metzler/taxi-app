@@ -248,11 +248,11 @@ export default function DriverHomePage() {
       <main className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden p-6">
         <TuberBackdrop />
         <GlassCard className="relative z-10 w-full max-w-md p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#FFC400] bg-[#FFC400]/10 text-3xl">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#66a5ad] bg-[#66a5ad]/10 text-3xl">
             ⏳
           </div>
           <h1 className="mb-2 text-2xl font-black text-white">Анкета на модерации</h1>
-          <p className="text-sm text-white/70">Мы проверяем ваши документы. Обычно это занимает до 24 часов.</p>
+          <p className="text-sm text-white/85">Мы проверяем ваши документы. Обычно это занимает до 24 часов.</p>
         </GlassCard>
       </main>
     );
@@ -277,8 +277,8 @@ export default function DriverHomePage() {
       : "";
 
   return (
-    <main className="relative flex h-dvh flex-col overflow-hidden bg-[#07071A] text-white">
-      {/* Тёмный фон эталона с синим underglow */}
+    <main className="relative flex h-dvh flex-col overflow-hidden bg-[#003b46] text-white">
+      {/* Фон палитры с акцентной подсветкой */}
       <div className="absolute inset-0 z-0">
         <TuberBackdrop />
       </div>
@@ -298,25 +298,25 @@ export default function DriverHomePage() {
         />
       </div>
 
-      {/* Оранжевая 3D-машина по центру, частично за glass-панелью */}
+      {/* 3D-машина по центру, частично за glass-панелью */}
       <TaxiArt view="front" className="absolute bottom-[40%] left-1/2 z-[2] h-[32%] w-[78%] -translate-x-1/2" />
 
       {/* Шапка «‹ Back / рядом / профиль» */}
       <div className="relative z-10">
         <TuberHeader onBack={() => router.back()} onProfile={() => router.push("/driver/settings")} />
 
-        {/* Жёлтый кружок статуса и плашка заработка в glass-стиле */}
+        {/* Индикатор статуса и плашка заработка в glass-стиле */}
         <div className="mt-5 flex items-start justify-between gap-3 px-5">
           <GlassCard className="!rounded-full px-4 py-2.5">
             <div className="flex items-center gap-2.5">
               <span
-                className={`inline-block h-4 w-4 shrink-0 rounded-full border-2 border-[#FFC400] ${
-                  isOnline ? "bg-[#FFC400] shadow-[0_0_14px_rgba(255,196,0,0.9)]" : "bg-transparent"
+                className={`inline-block h-4 w-4 shrink-0 rounded-full border-2 border-[#66a5ad] ${
+                  isOnline ? "bg-[#c4dfe6] shadow-[0_0_14px_rgba(102,165,173,0.9)]" : "bg-transparent"
                 }`}
               />
               <div className="leading-tight">
                 <div className="text-sm font-extrabold text-white">{isOnline ? "На линии" : "Не на линии"}</div>
-                <div className="text-[10px] text-white/60">
+                <div className="text-[10px] text-white/85">
                   {currentOrder ? "Активный заказ" : isOnline ? "Приоритет: высокий" : "Приоритет: обычный"}
                 </div>
               </div>
@@ -325,8 +325,8 @@ export default function DriverHomePage() {
 
           {!currentOrder ? (
             <GlassCard className="!rounded-full px-4 py-2.5 text-right">
-              <div className="text-sm font-extrabold text-[#FFC400]">{formatMoney(todayEarnings)}</div>
-              <div className="text-[10px] text-white/60">за сегодня</div>
+              <div className="text-sm font-extrabold text-[#c4dfe6]">{formatMoney(todayEarnings)}</div>
+              <div className="text-[10px] text-white/85">за сегодня</div>
             </GlassCard>
           ) : null}
         </div>
@@ -421,19 +421,19 @@ export default function DriverHomePage() {
                   onClick={() => setCollapsed(false)}
                   className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                  {isOnline && !currentOrder ? <span className="pulse-dot inline-block h-3 w-3 shrink-0 rounded-full bg-[#FFC400]" /> : null}
+                  {isOnline && !currentOrder ? <span className="pulse-dot inline-block h-3 w-3 shrink-0 rounded-full bg-[#c4dfe6]" /> : null}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-extrabold text-white">{summary.title}</span>
-                    {summary.subtitle ? <span className="block truncate text-xs text-white/60">{summary.subtitle}</span> : null}
+                    {summary.subtitle ? <span className="block truncate text-xs text-white/85">{summary.subtitle}</span> : null}
                   </span>
                 </button>
               ) : (
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    {isOnline && !currentOrder ? <span className="pulse-dot inline-block h-3 w-3 shrink-0 rounded-full bg-[#FFC400]" /> : null}
+                    {isOnline && !currentOrder ? <span className="pulse-dot inline-block h-3 w-3 shrink-0 rounded-full bg-[#c4dfe6]" /> : null}
                     <span className="truncate text-lg font-extrabold text-white">{summary.title}</span>
                   </div>
-                  <div className="truncate text-xs text-white/60">{summary.subtitle}</div>
+                  <div className="truncate text-xs text-white/85">{summary.subtitle}</div>
                 </div>
               )}
 
@@ -444,7 +444,7 @@ export default function DriverHomePage() {
                 aria-expanded={!collapsed}
                 aria-controls="driver-sheet-body"
                 onClick={() => setCollapsed(!collapsed)}
-                className="flex min-h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-[#FFC400] backdrop-blur-xl"
+                className="flex min-h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-[#c4dfe6] backdrop-blur-xl"
               >
                 <span>{collapsed ? "Развернуть" : "Карта"}</span>
                 <svg
@@ -466,7 +466,7 @@ export default function DriverHomePage() {
             className={collapsed ? "hidden" : "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4"}
           >
             {notice ? (
-              <div className="rounded-2xl border border-[#FFC400]/30 bg-[#FFC400]/10 px-4 py-3 text-sm font-semibold text-[#FFC400]" role="status">
+              <div className="rounded-2xl border border-[#66a5ad]/30 bg-[#66a5ad]/10 px-4 py-3 text-sm font-semibold text-[#c4dfe6]" role="status">
                 {notice}
               </div>
             ) : null}
@@ -476,6 +476,7 @@ export default function DriverHomePage() {
             {currentOrder ? (
               <ActiveOrderPanel
                 order={currentOrder}
+                serverNow={state.serverNow}
                 navigator={user.navigator}
                 busy={busy}
                 onAction={() => currentOrder.nextAction && void act(currentOrder.nextAction.action)}

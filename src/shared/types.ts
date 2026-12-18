@@ -34,6 +34,12 @@ export type OrderView = {
   canCancel: boolean;
   createdAt: string;
   completedAt: string | null;
+  /** Серверная метка прибытия водителя — начало бесплатного ожидания. */
+  arrivedAt: string | null;
+  /** Серверная метка нажатия «Выхожу»; повторное нажатие её не меняет. */
+  passengerExitingAt: string | null;
+  /** Серверное время ответа, по которому клиенты синхронизируют таймер. */
+  serverNow: string;
   driver: DriverView | null;
   simulation?: any;
 };

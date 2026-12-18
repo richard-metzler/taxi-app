@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "passenger_exiting_at" timestamp with time zone;

@@ -15,8 +15,8 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-bg p-6 text-center">
-      <div className="neo max-w-md w-full rounded-3xl border border-danger/30 p-6">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/15 text-3xl">⚠️</div>
+      <div className="neo w-full max-w-md rounded-3xl border border-[#66a5ad]/45 p-6">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#66a5ad]/15 text-3xl">⚠️</div>
         <h2 className="mb-2 text-xl font-bold text-ink">Произошла ошибка</h2>
         <p className="mb-4 text-sm text-muted">{error.message}</p>
         <Button variant="primary" onClick={() => reset()}>Попробовать снова</Button>

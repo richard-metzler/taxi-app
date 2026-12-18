@@ -58,6 +58,9 @@ test("свёрнутая сводка заказа показывает стат
     canCancel: true,
     createdAt: new Date().toISOString(),
     completedAt: null,
+    arrivedAt: null,
+    passengerExitingAt: null,
+    serverNow: new Date().toISOString(),
     driver: {
       id: "drv-1",
       name: "Алексей",

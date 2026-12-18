@@ -54,11 +54,16 @@ export function useDriverDashboard() {
     const onWake = () => void fetchOnce();
     window.addEventListener("online", onWake);
     window.addEventListener("focus", onWake);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onWake();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
       window.removeEventListener("online", onWake);
       window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [fetchOnce]);
 

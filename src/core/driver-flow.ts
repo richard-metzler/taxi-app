@@ -8,7 +8,7 @@ type Step = { from: OrderStatus; to: OrderStatus; label: string };
 /** Переходы статусов, которые выполняет водитель (в порядке поездки). */
 export const DRIVER_TRANSITIONS: Record<Exclude<DriverAction, "decline">, Step> = {
   depart: { from: "driver_assigned", to: "driver_arriving", label: "Выехал к пассажиру" },
-  arrived: { from: "driver_arriving", to: "driver_waiting", label: "Я на месте" },
+  arrived: { from: "driver_arriving", to: "driver_waiting", label: "Прибыл" },
   start: { from: "driver_waiting", to: "in_progress", label: "Начать поездку" },
   complete: { from: "in_progress", to: "completed", label: "Завершить поездку" },
 };

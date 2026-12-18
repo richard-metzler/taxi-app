@@ -11,6 +11,7 @@ import * as fareEstimate from "../fare/estimate/route";
 import * as geocodeReverse from "../geocode/reverse/route";
 import * as geocodeSearch from "../geocode/search/route";
 import * as orderCancel from "../orders/[id]/cancel/route";
+import * as orderExiting from "../orders/[id]/exiting/route";
 import * as orderById from "../orders/[id]/route";
 import * as ordersActive from "../orders/active/route";
 import * as ordersEvents from "../orders/events/route";
@@ -72,6 +73,11 @@ const ROUTES: RouteDef[] = [
     method: "POST",
     pattern: new RegExp(`^/api/orders/${ID}/cancel$`),
     run: (req, m) => orderCancel.POST(req, withParams({ id: m[1] })),
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/api/orders/${ID}/exiting$`),
+    run: (req, m) => orderExiting.POST(req, withParams({ id: m[1] })),
   },
   
   { method: "GET", pattern: /^\/api\/diagnostics\/transport$/, run: () => diagnosticsTransport.GET() },

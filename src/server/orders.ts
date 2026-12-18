@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   driverLocations,
@@ -195,9 +195,62 @@ export async function getOrderView(user: User, orderId: string): Promise<OrderVi
     canCancel: CANCELLABLE_STATUSES.includes(order.status),
     createdAt: new Date(order.createdAt).toISOString(),
     completedAt: order.completedAt ? new Date(order.completedAt).toISOString() : null,
+    arrivedAt: order.arrivedAt ? new Date(order.arrivedAt).toISOString() : null,
+    passengerExitingAt: order.passengerExitingAt ? new Date(order.passengerExitingAt).toISOString() : null,
+    serverNow: new Date().toISOString(),
     driver,
     simulation: order.simulation, // <--- Добавили маршрут водителя
   };
+}
+
+/**
+ * «Выхожу»: пассажир сообщает водителю, что выходит к автомобилю.
+ * Идемпотентно: повторное нажатие не создаёт новый дубликат события и возвращает
+ * уже сохранённую серверную метку.
+ */
+export async function markPassengerExiting(
+  user: User,
+  orderId: string,
+): Promise<{ passengerExitingAt: string; serverNow: string }> {
+  const order = await advanceSimulation(await loadOwnOrder(user, orderId));
+  if (order.passengerExitingAt) {
+    return {
+      passengerExitingAt: new Date(order.passengerExitingAt).toISOString(),
+      serverNow: new Date().toISOString(),
+    };
+  }
+  if (order.status !== "driver_waiting") {
+    throw new AppError("not_waiting", "Сообщить о выходе можно, когда водитель ожидает на месте подачи", 409);
+  }
+
+  const now = new Date();
+  // Атомарный захват: только один параллельный запрос выставит метку и создаст событие.
+  const [updated] = await db
+    .update(orders)
+    .set({ passengerExitingAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(orders.id, order.id),
+        eq(orders.passengerId, user.id),
+        eq(orders.status, "driver_waiting"),
+        isNull(orders.passengerExitingAt),
+      ),
+    )
+    .returning();
+  if (updated) {
+    await addOrderEvent(updated, "passenger_exiting");
+    return { passengerExitingAt: now.toISOString(), serverNow: new Date().toISOString() };
+  }
+
+  // Гонка повторных нажатий: метку уже выставил другой запрос — возвращаем её без нового события.
+  const [fresh] = await db.select().from(orders).where(eq(orders.id, order.id));
+  if (fresh?.passengerExitingAt) {
+    return {
+      passengerExitingAt: new Date(fresh.passengerExitingAt).toISOString(),
+      serverNow: new Date().toISOString(),
+    };
+  }
+  throw new AppError("not_waiting", "Сообщить о выходе можно, когда водитель ожидает на месте подачи", 409);
 }
 
 /** Отмена заказа пассажиром (только на ранних стадиях). */

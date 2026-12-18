@@ -5,6 +5,7 @@ import { declinedOrders, driverLocations, drivers, orders, tariffs, users, vehic
 import { AppError, Errors } from "@/core/errors";
 import { DRIVER_TRANSITIONS, canDeclineStatus, isDriverAction, nextDriverAction } from "@/core/driver-flow";
 import { haversineMeters, isValidLatLng, type LatLng } from "@/core/geo";
+import { DRIVER_ARRIVAL_MAX_DISTANCE_METERS, isWithinArrivalRadius } from "@/core/waiting";
 import type {
   AvailableOrderView,
   DriverOrderView,
@@ -76,6 +77,7 @@ async function upsertLocation(driverId: string, point: LatLng, heading: number):
 /** Состояние водителя: профиль, автомобиль и текущий заказ. */
 export async function getDriverState(driver: Driver): Promise<DriverStateView> {
   const vehicle = await loadVehicle(driver.id).catch(() => null);
+  const location = await loadLocation(driver.id);
   const [row] = await db
     .select({ order: orders, passenger: users, tariffName: tariffs.name })
     .from(orders)
@@ -86,25 +88,35 @@ export async function getDriverState(driver: Driver): Promise<DriverStateView> {
     .limit(1);
 
   const currentOrder: DriverOrderView | null = row
-    ? {
-        id: row.order.id,
-        status: row.order.status,
-        pickup: { address: row.order.pickupAddress, latitude: row.order.pickupLat, longitude: row.order.pickupLng },
-        destination: {
-          address: row.order.destinationAddress,
-          latitude: row.order.destinationLat,
-          longitude: row.order.destinationLng,
-        },
-        tariffName: row.tariffName ?? row.order.tariffId,
-        price: row.order.finalPrice ?? row.order.estimatedPrice,
-        distanceMeters: row.order.distanceMeters,
-        durationSeconds: row.order.durationSeconds,
-        routeGeometry: row.order.routeGeometry,
-        passenger: { name: row.passenger.name || "Пассажир", phone: row.passenger.phone },
-        createdAt: new Date(row.order.createdAt).toISOString(),
-        nextAction: nextDriverAction(row.order.status),
-        canDecline: canDeclineStatus(row.order.status),
-      }
+    ? (() => {
+        const { order, passenger } = row;
+        const pickup = { latitude: order.pickupLat, longitude: order.pickupLng };
+        const distanceToPickupMeters = location ? Math.round(haversineMeters(location, pickup)) : null;
+        const nextAction = nextDriverAction(order.status);
+        return {
+          id: order.id,
+          status: order.status,
+          pickup: { address: order.pickupAddress, ...pickup },
+          destination: {
+            address: order.destinationAddress,
+            latitude: order.destinationLat,
+            longitude: order.destinationLng,
+          },
+          tariffName: row.tariffName ?? order.tariffId,
+          price: order.finalPrice ?? order.estimatedPrice,
+          distanceMeters: order.distanceMeters,
+          durationSeconds: order.durationSeconds,
+          routeGeometry: order.routeGeometry,
+          passenger: { name: passenger.name || "Пассажир", phone: passenger.phone },
+          createdAt: new Date(order.createdAt).toISOString(),
+          arrivedAt: order.arrivedAt ? new Date(order.arrivedAt).toISOString() : null,
+          passengerExitingAt: order.passengerExitingAt ? new Date(order.passengerExitingAt).toISOString() : null,
+          distanceToPickupMeters,
+          canArrive: nextAction?.action === "arrived" ? isWithinArrivalRadius(distanceToPickupMeters) : true,
+          nextAction,
+          canDecline: canDeclineStatus(order.status),
+        };
+      })()
     : null;
 
   return {
@@ -126,6 +138,7 @@ export async function getDriverState(driver: Driver): Promise<DriverStateView> {
         : null,
     },
     currentOrder,
+    serverNow: new Date().toISOString(),
   };
 }
 
@@ -248,6 +261,9 @@ export async function acceptOrder(driver: Driver, orderId: string): Promise<void
       driverId: driver.id,
       vehicleId: vehicle.id,
       assignedAt: now,
+      arrivedAt: null,
+      passengerExitingAt: null,
+      startedAt: null,
       updatedAt: now,
       simulation: null,
     })
@@ -289,6 +305,7 @@ export async function performDriverAction(driver: Driver, orderId: string, rawAc
         vehicleId: null,
         assignedAt: null,
         arrivedAt: null,
+        passengerExitingAt: null,
         simulation: null,
         updatedAt: now,
       })
@@ -316,8 +333,31 @@ export async function performDriverAction(driver: Driver, orderId: string, rawAc
   }
 
   const step = DRIVER_TRANSITIONS[action];
+  if (action === "arrived") {
+    // «Прибыл» доступно только в радиусе 200 м от точки подачи — проверка по позиции из БД,
+    // а не по данным, которые присылает клиент.
+    if (order.status !== step.from) {
+      throw new AppError("invalid_transition", "Действие недоступно в текущем статусе заказа", 409);
+    }
+    const location = await loadLocation(driver.id);
+    if (!location) {
+      throw new AppError("location_unavailable", "Не удалось определить ваше местоположение. Разрешите доступ к геолокации.", 409);
+    }
+    const distance = haversineMeters(location, { latitude: order.pickupLat, longitude: order.pickupLng });
+    if (distance > DRIVER_ARRIVAL_MAX_DISTANCE_METERS) {
+      throw new AppError(
+        "too_far_from_pickup",
+        `До точки подачи ${Math.round(distance)} м. «Прибыл» доступно не дальше ${DRIVER_ARRIVAL_MAX_DISTANCE_METERS} м.`,
+        409,
+      );
+    }
+  }
   const patch: Partial<Order> = { status: step.to, updatedAt: now };
-  if (action === "arrived") patch.arrivedAt = now;
+  if (action === "arrived") {
+    patch.arrivedAt = now;
+    // Новый этап ожидания начинается с чистой меткой «Выхожу».
+    patch.passengerExitingAt = null;
+  }
   if (action === "start") patch.startedAt = now;
   if (action === "complete") {
     patch.completedAt = now;

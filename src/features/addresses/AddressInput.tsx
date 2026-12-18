@@ -54,11 +54,11 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
 
   return (
     <div className="relative">
-      <label className="mb-1 block px-1 text-xs font-semibold text-white/60">{label}</label>
+      <label className="mb-1 block px-1 text-xs font-semibold text-white/85">{label}</label>
       <div className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-3 backdrop-blur-2xl">
-        <span className="text-lg text-[#FFC400]">{icon}</span>
+        <span className="text-lg text-[#c4dfe6]">{icon}</span>
         <input
-          className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-white/45"
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-white/85"
           value={value}
           placeholder={placeholder}
           onChange={(e) => {
@@ -68,10 +68,10 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
         />
-        {loading ? <Spinner className="h-4 w-4 text-[#FFC400]" /> : null}
+        {loading ? <Spinner className="h-4 w-4 text-[#c4dfe6]" /> : null}
       </div>
       {open && (items.length > 0 || error) && (
-        <ul className="relative z-50 mt-1.5 max-h-52 overflow-y-auto rounded-[20px] border border-white/20 bg-[#0E1230]/95 p-1.5 shadow-2xl backdrop-blur-2xl">
+        <ul className="relative z-50 mt-1.5 max-h-52 overflow-y-auto rounded-[20px] border border-white/20 bg-[#07575b]/95 p-1.5 shadow-2xl backdrop-blur-2xl">
           {error ? <li className="px-3 py-2 text-sm text-danger">{error}</li> : null}
           {items.slice(0, 5).map((s) => (
             <li key={s.id}>
@@ -87,7 +87,7 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
                 }}
               >
                 <div className="text-sm font-semibold">{s.title}</div>
-                {s.subtitle ? <div className="text-xs text-white/55">{s.subtitle}</div> : null}
+                {s.subtitle ? <div className="text-xs text-white/85">{s.subtitle}</div> : null}
               </button>
             </li>
           ))}

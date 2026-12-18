@@ -39,7 +39,7 @@ export function ErrorBanner({ message, onRetry }: { message: string | null; onRe
       <span className="text-lg">⚠️</span>
       <span className="flex-1">{message}</span>
       {onRetry ? (
-        <button onClick={onRetry} className="font-semibold text-accent underline">
+        <button onClick={onRetry} className="font-semibold text-ink underline decoration-[#66a5ad] decoration-2 underline-offset-2">
           Повторить
         </button>
       ) : null}
@@ -62,7 +62,7 @@ export function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div className="fixed top-0 left-0 right-0 z-[2000] bg-danger px-4 py-2 text-center text-sm font-semibold text-white">
+    <div className="fixed top-0 left-0 right-0 z-[2000] border-b border-[#66a5ad] bg-[#c4dfe6] px-4 py-2 text-center text-sm font-semibold text-[#003b46]">
       Нет подключения к интернету. Данные синхронизируются после восстановления связи.
     </div>
   );
@@ -101,7 +101,7 @@ export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 text-xs font-semibold transition-colors ${
-              active ? "neo-inset text-accent" : "text-muted hover:text-ink"
+              active ? "neo-inset text-ink" : "text-muted hover:text-ink"
             }`}
           >
             <span className="text-xl leading-none">{item.icon}</span>
@@ -129,8 +129,14 @@ export function PageHeader({ title, back }: { title: string; back?: string }) {
 
 export function StatusPill({ text, tone = "accent" }: { text: string; tone?: "accent" | "success" | "danger" | "muted" }) {
   const color =
-    tone === "success" ? "text-success" : tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent";
-  return <span className={`neo-inset inline-block rounded-full px-3 py-1 text-xs font-semibold ${color}`}>{text}</span>;
+    tone === "success"
+      ? "border-[#66a5ad] bg-[#66a5ad]/15 text-ink"
+      : tone === "danger"
+        ? "border-[#c4dfe6]/35 bg-[#003b46]/45 text-ink"
+        : tone === "muted"
+          ? "border-[#66a5ad]/30 bg-[#003b46]/35 text-muted"
+          : "border-[#66a5ad]/60 bg-[#07575b]/60 text-ink";
+  return <span className={`inline-block rounded-full border px-3 py-1 text-xs font-semibold ${color}`}>{text}</span>;
 }
 
 function ChevronIcon({ collapsed }: { collapsed: boolean }) {
@@ -180,7 +186,7 @@ export function CollapsibleSection({
             <div className="text-xs font-bold tracking-wide text-muted uppercase">{title}</div>
             {collapsed && summary ? <div className="truncate text-sm font-semibold text-ink">{summary}</div> : null}
           </div>
-          <span className="neo-btn flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-accent">
+          <span className="neo-btn flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-ink">
             <span>{collapsed ? "Показать" : "Скрыть"}</span>
             <ChevronIcon collapsed={collapsed} />
           </span>

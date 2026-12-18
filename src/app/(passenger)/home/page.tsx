@@ -22,10 +22,10 @@ const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
 const DEFAULT_CENTER: LatLng = { latitude: 56.4846, longitude: 84.9476 };
 const CATEGORIES = ["ТАКСИ", "ДОСТАВКА"];
 
-/** Круглая кнопка над картой: тонкая синяя рамка и свечение как в эталоне. */
+/** Круглая кнопка над картой: акцентная рамка и свечение палитры. */
 const ROUND_GLOW = {
-  border: "1.5px solid #5B8FE8",
-  boxShadow: "0 0 18px rgba(91,143,232,0.55), inset 0 0 12px rgba(91,143,232,0.18)",
+  border: "1.5px solid #66a5ad",
+  boxShadow: "0 0 18px rgba(102,165,173,0.55), inset 0 0 12px rgba(102,165,173,0.18)",
 };
 
 export default function HomePage() {
@@ -245,7 +245,7 @@ export default function HomePage() {
   const panelTitle = estimate ? "Маршрут готов" : "Куда поедем?";
 
   return (
-    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#07071A] text-white">
+    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
       <TuberBackdrop />
 
       {/* Карта */}
@@ -266,20 +266,20 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Тонировка карты под тёмную палитру эталона */}
+      {/* Тонировка карты под тёмную палитру приложения */}
       <div
         className="pointer-events-none absolute inset-0"
         aria-hidden="true"
         style={{
           background:
-            "linear-gradient(180deg, rgba(7,7,26,0.94) 0%, rgba(7,7,26,0.45) 22%, rgba(7,7,26,0.18) 48%, rgba(7,7,26,0.72) 100%)",
+            "linear-gradient(180deg, rgba(0,59,70,0.94) 0%, rgba(0,59,70,0.45) 22%, rgba(0,59,70,0.18) 48%, rgba(0,59,70,0.72) 100%)",
         }}
       />
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%]"
         aria-hidden="true"
         style={{
-          background: "radial-gradient(ellipse at 50% 100%, rgba(78,143,224,0.55) 0%, rgba(44,93,170,0.32) 45%, rgba(7,7,26,0) 78%)",
+          background: "radial-gradient(ellipse at 50% 100%, rgba(102,165,173,0.55) 0%, rgba(7,87,91,0.32) 45%, rgba(0,59,70,0) 78%)",
         }}
       />
 
@@ -302,17 +302,11 @@ export default function HomePage() {
         </button>
 
         {availableDrivers !== null && (
-          <div className="flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 backdrop-blur-2xl">
-            <Image
-              src="/images/taxi-3d-front.jpg"
-              alt=""
-              width={22}
-              height={16}
-              unoptimized
-              className="h-4 w-auto"
-              draggable={false}
+          <div className="flex shrink-0 items-center gap-2 rounded-full border border-[#66a5ad]/35 bg-[#07575b]/70 px-3 py-1.5 backdrop-blur-2xl">
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-[#66a5ad]" : "bg-[#c4dfe6]/40"}`}
+              aria-hidden="true"
             />
-            <span className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-success" : "bg-danger"}`} aria-hidden="true" />
             {availableDrivers > 0 ? <span className="text-sm font-bold text-white">{availableDrivers}</span> : null}
           </div>
         )}
@@ -325,7 +319,7 @@ export default function HomePage() {
           style={ROUND_GLOW}
           disabled={geo.loading}
         >
-          {geo.loading ? <Spinner className="h-5 w-5 text-[#FFC400]" /> : "◎"}
+          {geo.loading ? <Spinner className="h-5 w-5 text-[#c4dfe6]" /> : "◎"}
         </button>
       </div>
 
@@ -361,14 +355,14 @@ export default function HomePage() {
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
                   {collapsedSummary.badge ? (
-                    <span className="shrink-0 rounded-full bg-[#FFC400] px-2.5 py-1 text-xs font-bold text-[#07071A]">
+                    <span className="shrink-0 rounded-full bg-[#c4dfe6] px-2.5 py-1 text-xs font-bold text-[#003b46]">
                       {collapsedSummary.badge}
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-bold text-white">{collapsedSummary.title}</span>
                     {collapsedSummary.subtitle ? (
-                      <span className="block truncate text-xs text-white/55">{collapsedSummary.subtitle}</span>
+                      <span className="block truncate text-xs text-white/85">{collapsedSummary.subtitle}</span>
                     ) : null}
                   </span>
                 </button>
@@ -378,7 +372,7 @@ export default function HomePage() {
                     {activeInput ? "Куда поедем?" : panelTitle}
                   </div>
                   {arrivalTime && !activeInput ? (
-                    <div className="text-[12px] text-white/55">прибытие в {arrivalTime}</div>
+                    <div className="text-[12px] text-white/85">прибытие в {arrivalTime}</div>
                   ) : null}
                 </div>
               )}
@@ -390,7 +384,7 @@ export default function HomePage() {
                 aria-expanded={activeInput ? true : !sheetCollapsed}
                 aria-controls="home-order-sheet-body"
                 onClick={() => (activeInput ? setActiveInput(null) : setSheetCollapsed(!sheetCollapsed))}
-                className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#FFC400]"
+                className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#c4dfe6]"
               >
                 <span>{activeInput ? "Готово" : sheetCollapsed ? "Развернуть" : "Карта"}</span>
                 <svg
@@ -411,7 +405,7 @@ export default function HomePage() {
             className={sheetCollapsed ? "hidden" : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4"}
           >
             {geo.error && !pickup && !estimate && (
-              <div className="flex items-center justify-between rounded-2xl border border-[#FFC400]/30 bg-[#FFC400]/10 p-3 text-sm text-[#FFC400]">
+              <div className="flex items-center justify-between rounded-2xl border border-[#66a5ad]/30 bg-[#66a5ad]/10 p-3 text-sm text-[#c4dfe6]">
                 <span>Не удалось определить местоположение</span>
                 <button onClick={onLocate} className="font-bold underline">Повторить</button>
               </div>
@@ -421,7 +415,7 @@ export default function HomePage() {
             {activeInput ? (
               <div className="relative z-10 flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
-                  <span className="ml-2 text-xs font-semibold text-white/60">Точка посадки</span>
+                  <span className="ml-2 text-xs font-semibold text-white/85">Точка посадки</span>
                   <AddressInput
                     label=""
                     icon="●"
@@ -433,7 +427,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="ml-2 text-xs font-semibold text-white/60">Куда</span>
+                  <span className="ml-2 text-xs font-semibold text-white/85">Куда</span>
                   <AddressInput
                     label=""
                     icon="■"
@@ -452,12 +446,12 @@ export default function HomePage() {
                   <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10">📍</span>
                   <span>
                     <span className="block font-semibold text-white">Ваше местоположение</span>
-                    <span className="block text-xs text-white/55">Определим по GPS</span>
+                    <span className="block text-xs text-white/85">Определим по GPS</span>
                   </span>
                 </button>
               </div>
             ) : (
-              /* Адреса: жёлтые маркеры А/Б и крупный жирный текст */
+              /* Адреса: маркеры А/Б палитры и крупный жирный текст */
               <div className="relative flex flex-col">
                 <span className="absolute bottom-7 left-[6px] top-7 w-px bg-white/25" aria-hidden="true" />
                 <button
@@ -465,7 +459,7 @@ export default function HomePage() {
                   onClick={() => setActiveInput("pickup")}
                   className="relative flex items-center gap-3 py-2 text-left"
                 >
-                  <span className="h-[14px] w-[14px] shrink-0 rounded-full bg-[#FFC400] ring-4 ring-[#FFC400]/20" aria-hidden="true" />
+                  <span className="h-[14px] w-[14px] shrink-0 rounded-full bg-[#66a5ad] ring-4 ring-[#66a5ad]/20" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">
                     {pickupText || "Адрес отправления"}
                   </span>
@@ -478,10 +472,10 @@ export default function HomePage() {
                   onClick={() => setActiveInput("destination")}
                   className="relative flex items-center gap-3 py-2 text-left"
                 >
-                  <span className="h-[14px] w-[14px] shrink-0 rounded-full bg-[#FFC400] ring-4 ring-[#FFC400]/20" aria-hidden="true" />
+                  <span className="h-[14px] w-[14px] shrink-0 rounded-sm bg-[#c4dfe6] ring-4 ring-[#66a5ad]/20" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">
                     {destinationText || "Куда едем?"}
-                    {estimate ? <span className="font-normal text-white/55"> · {formatDuration(estimate.durationSeconds)}</span> : null}
+                    {estimate ? <span className="font-normal text-white/85"> · {formatDuration(estimate.durationSeconds)}</span> : null}
                   </span>
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-xl font-bold text-white">
                     +
@@ -498,12 +492,12 @@ export default function HomePage() {
                   type="button"
                   onClick={() => chooseCategory(c)}
                   className={`relative pb-3 text-[15px] font-bold tracking-wide transition-colors ${
-                    category === c ? "text-[#FFC400]" : "text-white/45"
+                    category === c ? "text-[#c4dfe6]" : "text-white/85"
                   }`}
                 >
                   {c}
                   {category === c ? (
-                    <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#FFC400]" aria-hidden="true" />
+                    <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#c4dfe6]" aria-hidden="true" />
                   ) : null}
                 </button>
               ))}
@@ -511,11 +505,11 @@ export default function HomePage() {
 
             {/* Тарифы */}
             {!estimate ? (
-              <p className="py-3 text-center text-sm text-white/55">
+              <p className="py-3 text-center text-sm text-white/85">
                 Укажите адреса и нажмите «Построить маршрут», чтобы увидеть тарифы
               </p>
             ) : visibleTariffs.length === 0 ? (
-              <p className="py-3 text-center text-sm text-white/55">Для этой категории тарифов пока нет предложений</p>
+              <p className="py-3 text-center text-sm text-white/85">Для этой категории тарифов пока нет предложений</p>
             ) : (
               <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
                 {visibleTariffs.map((t) => {
@@ -527,7 +521,7 @@ export default function HomePage() {
                       onClick={() => setSelectedTariffId(t.id)}
                       className={`flex min-w-[134px] flex-col items-start gap-1 rounded-[22px] border p-3 text-left backdrop-blur-xl transition-all ${
                         selected
-                          ? "border-[#FFC400] bg-[#FFC400]/10 shadow-[0_0_20px_rgba(255,196,0,0.18)]"
+                          ? "border-[#66a5ad] bg-[#66a5ad]/10 shadow-[0_0_20px_rgba(102,165,173,0.18)]"
                           : "border-white/20 bg-white/10"
                       }`}
                     >
@@ -542,7 +536,7 @@ export default function HomePage() {
                           aria-hidden="true"
                         />
                       </span>
-                      <span className="rounded-full bg-[#FFC400] px-2.5 py-0.5 text-xs font-bold text-[#07071A]">
+                      <span className="rounded-full bg-[#c4dfe6] px-2.5 py-0.5 text-xs font-bold text-[#003b46]">
                         {formatDuration(t.pickupEtaSeconds)}
                       </span>
                       <span className="mt-0.5 text-sm font-semibold text-white/90">{t.name}</span>
@@ -572,7 +566,7 @@ export default function HomePage() {
                   ? category !== "ТАКСИ" || !selectedTariff
                   : !pickup || !destination || estimating || category !== "ТАКСИ")
               }
-              className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[25px] bg-[#FFC400] text-[17px] font-bold text-[#07071A] shadow-[0_8px_24px_rgba(255,196,0,0.35)] transition active:scale-[0.99] disabled:opacity-50"
+              className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[25px] bg-[#c4dfe6] text-[17px] font-bold text-[#003b46] shadow-[0_8px_24px_rgba(102,165,173,0.35)] transition active:scale-[0.99] disabled:opacity-50"
             >
               {estimate ? (ordering ? <Spinner className="h-5 w-5" /> : null) : estimating ? <Spinner className="h-5 w-5" /> : null}
               {category !== "ТАКСИ" ? "Доставка скоро" : estimate ? "Заказать" : "Построить маршрут"}

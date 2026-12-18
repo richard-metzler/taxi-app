@@ -266,6 +266,10 @@ export const api = {
       request<{ orderId: string; status: string }>("/api/orders", { method: "POST", body: { estimateId, tariffId } }),
     get: (id: string) => request<{ order: OrderView }>(`/api/orders/${encodeURIComponent(id)}`),
     cancel: (id: string) => request<{ status: string }>(`/api/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+    notifyExiting: (id: string) =>
+      request<{ passengerExitingAt: string; serverNow: string }>(`/api/orders/${encodeURIComponent(id)}/exiting`, {
+        method: "POST",
+      }),
     active: () => request<{ orderId: string | null }>("/api/orders/active"),
     list: () => request<{ items: OrderSummary[] }>("/api/orders"),
     events: (since: string | null) =>

@@ -8,7 +8,7 @@ import { driverStatusText, type DriverTripView } from "@/shared/driver-types";
 import { formatMoney } from "@/shared/types";
 import { completedIncome } from "@/core/driver-income";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
-import { BottomNav, DRIVER_NAV, ErrorBanner, Spinner } from "@/core/widgets/ui";
+import { BottomNav, DRIVER_NAV, ErrorBanner, Spinner, StatusPill } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 
 type Period = "today" | "week" | "all";
@@ -39,15 +39,6 @@ function inPeriod(iso: string, period: Period): boolean {
   const weekAgo = new Date(now);
   weekAgo.setDate(now.getDate() - 7);
   return date >= weekAgo;
-}
-
-function StatusPill({ text, tone }: { text: string; tone: "success" | "danger" | "accent" }) {
-  const color = tone === "success" ? "text-[#FFC400]" : tone === "danger" ? "text-[#FF8A8A]" : "text-white/80";
-  return (
-    <span className={`rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold ${color}`}>
-      {text}
-    </span>
-  );
 }
 
 /** История поездок водителя в стиле эталона tuber. */
@@ -82,14 +73,14 @@ export default function DriverHistoryPage() {
   const income = completedIncome(filtered);
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col bg-[#07071A] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col bg-[#003b46] text-white">
       <TuberBackdrop />
 
       <TuberHeader onBack={() => router.back()} onProfile={() => router.push("/driver/settings")} />
 
       <h1 className="relative z-10 mt-8 px-6 text-[34px] font-bold leading-tight tracking-tight">Поездки</h1>
 
-      {/* Сегмент периодов: активная вкладка с жёлтой линией */}
+      {/* Сегмент периодов: активная вкладка со светлой линией */}
       <div className="relative z-10 mt-6 flex gap-6 overflow-x-auto border-b border-white/15 px-6 scrollbar-hide" role="tablist" aria-label="Период поездок">
         {PERIODS.map((item) => (
           <button
@@ -99,12 +90,12 @@ export default function DriverHistoryPage() {
             aria-selected={period === item.id}
             onClick={() => setPeriod(item.id)}
             className={`relative shrink-0 whitespace-nowrap pb-3 text-[15px] font-semibold transition-colors ${
-              period === item.id ? "text-white" : "text-white/50 hover:text-white/80"
+              period === item.id ? "text-white" : "text-white/85 hover:text-white/90"
             }`}
           >
             {item.label}
             {period === item.id ? (
-              <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#FFC400] shadow-[0_0_10px_rgba(255,196,0,0.7)]" aria-hidden="true" />
+              <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#c4dfe6] shadow-[0_0_10px_rgba(102,165,173,0.7)]" aria-hidden="true" />
             ) : null}
           </button>
         ))}
@@ -120,20 +111,20 @@ export default function DriverHistoryPage() {
         {/* Карточка дохода */}
         <GlassCard className="relative overflow-hidden p-5">
           <TaxiArt view="top" className="absolute -right-3 -top-4 h-36 w-24 opacity-20" />
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FFC400]">Доход за период</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c4dfe6]">Доход за период</div>
           <div className="mt-1 text-4xl font-black tracking-tight text-white">{formatMoney(income)}</div>
-          <div className="mt-2 text-sm text-white/65">
+          <div className="mt-2 text-sm text-white/85">
             {filtered.length} {tripWord(filtered.length)}
           </div>
         </GlassCard>
 
         {items === null && !error ? (
           <div className="flex justify-center py-10">
-            <Spinner className="h-8 w-8 text-[#FFC400]" />
+            <Spinner className="h-8 w-8 text-[#c4dfe6]" />
           </div>
         ) : null}
         {items && filtered.length === 0 ? (
-          <GlassCard className="mt-2 p-6 text-center text-sm text-white/70">
+          <GlassCard className="mt-2 p-6 text-center text-sm text-white/85">
             Поездок за этот период нет. Выйдите на линию, чтобы принимать заказы.
           </GlassCard>
         ) : null}
@@ -141,7 +132,7 @@ export default function DriverHistoryPage() {
         {filtered.map((trip) => (
           <GlassCard key={trip.id} className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-white/60">{formatDate(trip.createdAt)}</span>
+              <span className="text-xs text-white/85">{formatDate(trip.createdAt)}</span>
               <StatusPill
                 text={driverStatusText(trip.status)}
                 tone={trip.status === "completed" ? "success" : trip.status === "cancelled" ? "danger" : "accent"}
@@ -149,11 +140,11 @@ export default function DriverHistoryPage() {
             </div>
 
             <div className="mt-4 flex items-start gap-3">
-              {/* Жёлтые маркеры А и Б с соединительной линией */}
+              {/* Маркеры А и Б палитры с соединительной линией */}
               <div className="flex shrink-0 flex-col items-center pt-0.5">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FFC400] text-[11px] font-black text-[#07071A]">А</span>
-                <span className="my-1 h-7 w-0.5 rounded-full bg-[#FFC400]/45" aria-hidden="true" />
-                <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#FFC400] text-[11px] font-black text-[#FFC400]">Б</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#c4dfe6] text-[11px] font-black text-[#003b46]">А</span>
+                <span className="my-1 h-7 w-0.5 rounded-full bg-[#66a5ad]/45" aria-hidden="true" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#66a5ad] text-[11px] font-black text-[#c4dfe6]">Б</span>
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col gap-6 pt-0.5">
@@ -162,14 +153,14 @@ export default function DriverHistoryPage() {
               </div>
 
               <div className="shrink-0 text-right">
-                <div className="text-2xl font-bold tracking-tight text-[#FFC400]">
+                <div className="text-2xl font-bold tracking-tight text-[#c4dfe6]">
                   {trip.status === "completed" ? formatMoney(trip.price) : "—"}
                 </div>
               </div>
             </div>
 
             <div className="mt-4 flex items-center gap-3 border-t border-white/15 pt-3">
-              <div className="min-w-0 flex-1 truncate text-xs text-white/65">
+              <div className="min-w-0 flex-1 truncate text-xs text-white/85">
                 {trip.passengerName} · {trip.tariffName}
               </div>
             </div>

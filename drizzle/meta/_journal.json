@@ -15,6 +15,13 @@
       "when": 1795353548699,
       "tag": "0001_flippant_klaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797619587913,
+      "tag": "0002_old_leper_queen",
+      "breakpoints": true
     }
   ]
 }

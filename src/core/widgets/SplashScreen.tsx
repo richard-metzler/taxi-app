@@ -1,9 +1,9 @@
 import Image from "next/image";
 
-/** Стартовый экран: логотип «РЯДОМ» и оранжевое такси на синем фоне. */
+/** Стартовый экран: логотип «РЯДОМ» на фоне палитры приложения. */
 export function SplashScreen({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#1E5FD6] ${className}`}>
+    <div className={`flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#003b46] ${className}`}>
       <Image
         src="/images/splash.png"
         alt="Рядом — такси"

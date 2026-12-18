@@ -454,6 +454,23 @@ async function driverToken(phone = randomPhone(), vehicle = VEHICLE): Promise<st
   return res.data.token as string;
 }
 
+/** Число событий заказа заданного типа — для проверки идемпотентности «Выхожу». */
+async function countOrderEvents(orderId: string, type: string): Promise<number> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("Для проверки событий заказа задайте DATABASE_URL");
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query(
+      "select count(*)::int as count from order_events where order_id = $1 and type = $2",
+      [orderId, type],
+    );
+    return result.rows[0].count as number;
+  } finally {
+    await client.end();
+  }
+}
+
 test("роли: парольная регистрация создаёт водителя, анкета проверяет автомобиль и документы", { skip }, async () => {
   const phone = randomPhone();
   const ok = await registerDriver(phone);
@@ -653,6 +670,136 @@ test("водитель: отказ возвращает заказ в поиск
     for (const token of [driver, comfort, far]) {
       await call("/api/driver/status", { method: "POST", token, body: { online: false } });
     }
+  }
+});
+
+test("ожидание: прибытие запускает таймер, «Выхожу» идемпотентно доходит до водителя", { skip }, async () => {
+  const passenger = await login();
+  const driver = await driverToken();
+  const act = (orderId: string, action: string) =>
+    call(`/api/driver/orders/${orderId}/action`, { method: "POST", token: driver, body: { action } });
+  let orderId: string | null = null;
+  try {
+    assert.equal((await call("/api/driver/status", { method: "POST", token: driver, body: { online: true, ...NEAR_PICKUP } })).status, 200);
+    const est = await call("/api/fare/estimate", { method: "POST", token: passenger, body: ROUTE });
+    const created = await call("/api/orders", {
+      method: "POST",
+      token: passenger,
+      body: { estimateId: est.data.estimateId, tariffId: "econom" },
+    });
+    assert.equal(created.status, 201);
+    orderId = created.data.orderId as string;
+
+    assert.equal((await call(`/api/driver/orders/${orderId}/accept`, { method: "POST", token: driver })).status, 200);
+    assert.equal((await act(orderId, "depart")).data.status, "driver_arriving");
+    // До прибытия водителя «Выхожу» недоступно
+    const early = await call(`/api/orders/${orderId}/exiting`, { method: "POST", token: passenger });
+    assert.equal(early.status, 409);
+    assert.equal(early.data.error.code, "not_waiting");
+
+    assert.equal((await act(orderId, "arrived")).data.status, "driver_waiting");
+
+    // Прибытие → на сервере появилась метка arrivedAt, общая для обоих клиентов
+    const afterArrival = await call(`/api/orders/${orderId}`, { token: passenger });
+    assert.equal(afterArrival.status, 200);
+    const arrivedOrder = afterArrival.data.order;
+    assert.equal(arrivedOrder.status, "driver_waiting");
+    assert.equal(arrivedOrder.passengerExitingAt, null);
+    assert.equal(typeof arrivedOrder.arrivedAt, "string");
+    assert.equal(typeof arrivedOrder.serverNow, "string");
+    const arrivedMs = Date.parse(arrivedOrder.arrivedAt);
+    const serverNowMs = Date.parse(arrivedOrder.serverNow);
+    assert.ok(Number.isFinite(arrivedMs) && Number.isFinite(serverNowMs));
+    const remainingMs = arrivedMs + 180_000 - serverNowMs;
+    assert.ok(remainingMs > 170_000 && remainingMs <= 180_000, `остаток таймера ${remainingMs} мс`);
+
+    const driverState = await call("/api/driver", { token: driver });
+    assert.equal(driverState.data.currentOrder.status, "driver_waiting");
+    assert.equal(driverState.data.currentOrder.arrivedAt, arrivedOrder.arrivedAt, "водитель видит ту же серверную метку");
+    assert.equal(typeof driverState.data.serverNow, "string");
+    assert.equal(driverState.data.currentOrder.nextAction.action, "start");
+    assert.equal(driverState.data.currentOrder.passengerExitingAt, null);
+
+    // «Выхожу»: параллельные и повторные нажатия не создают дубликатов
+    const [first, second] = await Promise.all([
+      call(`/api/orders/${orderId}/exiting`, { method: "POST", token: passenger }),
+      call(`/api/orders/${orderId}/exiting`, { method: "POST", token: passenger }),
+    ]);
+    assert.equal(first.status, 200, JSON.stringify(first.data));
+    assert.equal(second.status, 200, JSON.stringify(second.data));
+    const exitingAt = first.data.passengerExitingAt as string;
+    assert.equal(typeof exitingAt, "string");
+    assert.equal(second.data.passengerExitingAt, exitingAt, "параллельное нажатие возвращает ту же метку");
+    const third = await call(`/api/orders/${orderId}/exiting`, { method: "POST", token: passenger });
+    assert.equal(third.status, 200);
+    assert.equal(third.data.passengerExitingAt, exitingAt, "повторное нажатие возвращает ту же метку");
+    assert.equal(await countOrderEvents(orderId, "passenger_exiting"), 1, "событие создано ровно один раз");
+
+    // Событие видно водителю через существующее состояние /api/driver
+    const seenByDriver = await call("/api/driver", { token: driver });
+    assert.equal(seenByDriver.data.currentOrder.passengerExitingAt, exitingAt);
+    const seenByPassenger = await call(`/api/orders/${orderId}`, { token: passenger });
+    assert.equal(seenByPassenger.data.order.passengerExitingAt, exitingAt);
+
+    const events = await call("/api/orders/events", { token: passenger });
+    assert.ok(
+      events.data.items.some((e: { orderId: string; type: string }) => e.orderId === orderId && e.type === "passenger_exiting"),
+      "событие «Выхожу» записано в ленту заказа",
+    );
+  } finally {
+    if (orderId) await call(`/api/orders/${orderId}/cancel`, { method: "POST", token: passenger }).catch(() => undefined);
+    await call("/api/driver/status", { method: "POST", token: driver, body: { online: false } }).catch(() => undefined);
+  }
+});
+
+test("прибытие: «Прибыл» дальше 200 м отклоняется сервером, в радиусе — принимается", { skip }, async () => {
+  const passenger = await login();
+  const driver = await driverToken();
+  const act = (orderId: string, action: string) =>
+    call(`/api/driver/orders/${orderId}/action`, { method: "POST", token: driver, body: { action } });
+  let orderId: string | null = null;
+  try {
+    assert.equal((await call("/api/driver/status", { method: "POST", token: driver, body: { online: true, ...NEAR_PICKUP } })).status, 200);
+    const est = await call("/api/fare/estimate", { method: "POST", token: passenger, body: ROUTE });
+    const created = await call("/api/orders", {
+      method: "POST",
+      token: passenger,
+      body: { estimateId: est.data.estimateId, tariffId: "econom" },
+    });
+    assert.equal(created.status, 201);
+    orderId = created.data.orderId as string;
+    assert.equal((await call(`/api/driver/orders/${orderId}/accept`, { method: "POST", token: driver })).status, 200);
+    assert.equal((await act(orderId, "depart")).data.status, "driver_arriving");
+
+    // Водитель примерно в 1 км от точки подачи
+    const farPoint = { latitude: ROUTE.pickup.latitude + 0.009, longitude: ROUTE.pickup.longitude };
+    assert.equal((await call("/api/driver/location", { method: "POST", token: driver, body: { ...farPoint, heading: 0 } })).status, 200);
+
+    const farState = await call("/api/driver", { token: driver });
+    assert.equal(farState.data.currentOrder.distanceToPickupMeters > 200, true);
+    assert.equal(farState.data.currentOrder.canArrive, false, "кнопка «Прибыл» недоступна дальше 200 м");
+
+    const rejected = await act(orderId, "arrived");
+    assert.equal(rejected.status, 409);
+    assert.equal(rejected.data.error.code, "too_far_from_pickup");
+    const stillArriving = await call(`/api/orders/${orderId}`, { token: passenger });
+    assert.equal(stillArriving.data.order.status, "driver_arriving");
+    assert.equal(stillArriving.data.order.arrivedAt, null);
+
+    // В радиусе 200 м прибытие принимается
+    assert.equal((await call("/api/driver/location", { method: "POST", token: driver, body: { ...NEAR_PICKUP, heading: 0 } })).status, 200);
+    const nearState = await call("/api/driver", { token: driver });
+    assert.equal(nearState.data.currentOrder.distanceToPickupMeters <= 200, true);
+    assert.equal(nearState.data.currentOrder.canArrive, true);
+    const accepted = await act(orderId, "arrived");
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.data.status, "driver_waiting");
+    const waited = await call(`/api/orders/${orderId}`, { token: passenger });
+    assert.equal(waited.data.order.status, "driver_waiting");
+    assert.equal(typeof waited.data.order.arrivedAt, "string");
+  } finally {
+    if (orderId) await call(`/api/orders/${orderId}/cancel`, { method: "POST", token: passenger }).catch(() => undefined);
+    await call("/api/driver/status", { method: "POST", token: driver, body: { online: false } }).catch(() => undefined);
   }
 });
 

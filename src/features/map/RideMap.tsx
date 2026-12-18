@@ -71,23 +71,23 @@ function makeIcon(html: string, size: number): L.DivIcon {
   return L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
 }
 
-// Посадка — жёлтая пульсирующая точка со свечением.
+// Посадка — акцентная пульсирующая точка со свечением.
 const pickupIcon = makeIcon(
-  `<div class="pulse-dot" style="width:24px;height:24px;border-radius:50%;background:#FFCC00;border:4px solid #0B0D10;box-shadow:0 0 0 6px rgba(255,204,0,.25),0 0 14px rgba(255,204,0,.85)"></div>`,
+  `<div class="pulse-dot" style="width:24px;height:24px;border-radius:50%;background:#66a5ad;border:4px solid #003b46;box-shadow:0 0 0 6px rgba(102,165,173,.25),0 0 14px rgba(102,165,173,.85)"></div>`,
   24,
 );
-// Назначение — белый квадрат.
+// Назначение — светлый квадрат палитры.
 const destinationIcon = makeIcon(
-  `<div style="width:20px;height:20px;border-radius:4px;background:#FFFFFF;border:3px solid #0B0D10;box-shadow:0 0 10px rgba(255,255,255,.5)"></div>`,
+  `<div style="width:20px;height:20px;border-radius:4px;background:#c4dfe6;border:3px solid #003b46;box-shadow:0 0 10px rgba(196,223,230,.5)"></div>`,
   20,
 );
-// Позиция пользователя — зелёная точка (цвет success).
+// Позиция пользователя — светлая точка с акцентным ореолом.
 const userIcon = makeIcon(
-  `<div class="pulse-dot" style="width:16px;height:16px;border-radius:50%;background:#4ADE80;border:3px solid #0B0D10;box-shadow:0 0 0 6px rgba(74,222,128,.25),0 0 10px rgba(74,222,128,.7)"></div>`,
+  `<div class="pulse-dot" style="width:16px;height:16px;border-radius:50%;background:#c4dfe6;border:3px solid #07575b;box-shadow:0 0 0 6px rgba(102,165,173,.25),0 0 10px rgba(102,165,173,.7)"></div>`,
   16,
 );
 
-// Машина — вид сверху из /images/car-top.svg (жёлтая, со свечением в самом SVG).
+// Машина — вид сверху из /images/car-top.svg (акцентная, со свечением в самом SVG).
 const carIcon = L.icon({
   iconUrl: "/images/car-top.svg",
   iconSize: [44, 44],
@@ -362,7 +362,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     applyHeading(driverRef.current, props.driver.heading);
   }, [props.driver]);
 
-  // Маршрут: два слоя — широкое жёлтое свечение и яркая жёлтая линия поверх него.
+  // Маршрут: два слоя — широкое акцентное свечение и светлая линия поверх него.
   // Слои переиспользуются и обновляются точечно, без удаления/дублей на каждом шаге.
   useEffect(() => {
     const map = mapRef.current;
@@ -384,7 +384,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       routeGlowRef.current?.remove();
       routeRef.current?.remove();
       routeGlowRef.current = L.polyline(visibleRoute, {
-        color: "#FFCC00",
+        color: "#66a5ad",
         weight: 11,
         opacity: 0.35,
         lineCap: "round",
@@ -392,7 +392,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
         className: "route-glow",
       }).addTo(map);
       routeRef.current = L.polyline(visibleRoute, {
-        color: "#FFD84D",
+        color: "#c4dfe6",
         weight: 5,
         opacity: 1,
         lineCap: "round",
@@ -741,7 +741,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   }, [props.layoutKey]);
 
 
-  // Жёлтый пунктир маршрута водителя до пассажира: дорожный маршрут обрезается
+  // Акцентный пунктир маршрута водителя до пассажира: дорожный маршрут обрезается
   // по позиции водителя и обновляется в существующем слое; при ошибке — прямая.
   useEffect(() => {
     const map = mapRef.current;
@@ -762,7 +762,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     appliedDriverRouteRef.current = driverRoutePoints;
     if (!driverRouteRef.current) {
       driverRouteRef.current = L.polyline(driverRoutePoints, {
-        color: "#FFCC00",
+        color: "#66a5ad",
         weight: 5,
         opacity: 0.9,
         dashArray: "8, 8",

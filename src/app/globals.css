@@ -1,20 +1,35 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+/*
+ * Палитра приложения:
+ *   #003b46 — фон и глубокие подложки;
+ *   #07575b — поверхности и карточки;
+ *   #66a5ad — акценты, рамки, свечение и крупные плашки;
+ *   #c4dfe6 — основной текст и фон светлых кнопок.
+ * Для мелкого текста используется #c4dfe6 (контраст к #07575b ≈ 6:1);
+ * #66a5ad оставлен для рамок, линий, иконок и крупных акцентов.
+ * --color-white переопределён на светлый оттенок палитры, чтобы старые
+ * классы text-white / border-white/20 не выбивались из темы.
+ */
 @theme {
-  /* Тёмная палитра: почти чёрный фон, графитовые карточки, жёлтый акцент. */
-  --color-bg: #0b0d10;
-  --color-ink: #f5f6f7;
-  --color-accent: #ffcc00;
-  --color-success: #4ade80;
-  --color-danger: #ef4444;
-  --color-card: #16191f;
-  --color-muted: #9aa3af;
-  /* Тёмные неоморфные тени: чёрное углубление + слабый белый блик. */
-  --shadow-neo: 8px 8px 18px rgba(0, 0, 0, 0.65), -8px -8px 18px rgba(255, 255, 255, 0.045);
-  --shadow-neo-sm: 4px 4px 10px rgba(0, 0, 0, 0.6), -4px -4px 10px rgba(255, 255, 255, 0.035);
-  --shadow-neo-inset: inset 5px 5px 10px rgba(0, 0, 0, 0.75), inset -5px -5px 10px rgba(255, 255, 255, 0.04);
-  --shadow-neo-inset-sm: inset 3px 3px 6px rgba(0, 0, 0, 0.75), inset -3px -3px 6px rgba(255, 255, 255, 0.035);
+  --color-bg: #003b46;
+  --color-card: #07575b;
+  --color-surface: #07575b;
+  --color-accent: #66a5ad;
+  --color-ink: #c4dfe6;
+  --color-white: #c4dfe6;
+  --color-success: #c4dfe6;
+  --color-danger: #c4dfe6;
+  --color-muted: rgba(196, 223, 230, 0.82);
+  --color-border: rgba(102, 165, 173, 0.38);
+  --color-border-strong: rgba(102, 165, 173, 0.68);
+
+  /* Мягкие тёмные тени с лёгким акцентным бликом. */
+  --shadow-neo: 7px 7px 16px rgba(0, 20, 24, 0.5), -6px -6px 16px rgba(102, 165, 173, 0.1);
+  --shadow-neo-sm: 4px 4px 10px rgba(0, 20, 24, 0.45), -3px -3px 10px rgba(102, 165, 173, 0.08);
+  --shadow-neo-inset: inset 5px 5px 10px rgba(0, 20, 24, 0.55), inset -4px -4px 10px rgba(102, 165, 173, 0.08);
+  --shadow-neo-inset-sm: inset 3px 3px 6px rgba(0, 20, 24, 0.5), inset -2px -2px 6px rgba(102, 165, 173, 0.07);
 }
 
 html,
@@ -33,6 +48,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+::selection {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
 /* Неоморфные элементы */
 .neo {
   background: var(--color-card);
@@ -45,7 +65,7 @@ body {
   box-shadow: var(--shadow-neo-sm);
 }
 .neo-inset {
-  background: var(--color-card);
+  background: rgba(0, 59, 70, 0.42);
   border-radius: 1rem;
   box-shadow: var(--shadow-neo-inset);
 }
@@ -55,7 +75,8 @@ body {
   box-shadow: var(--shadow-neo-sm);
   transition:
     box-shadow 0.15s ease,
-    transform 0.15s ease;
+    transform 0.15s ease,
+    background-color 0.15s ease;
   user-select: none;
 }
 .neo-btn:active:not(:disabled) {
@@ -67,62 +88,68 @@ body {
   cursor: not-allowed;
 }
 .neo-btn-primary {
-  background: linear-gradient(145deg, #ffd84d, #ffb800);
-  color: #1a1200;
+  background: #c4dfe6;
+  color: #003b46;
   border-radius: 1rem;
   box-shadow:
-    6px 6px 14px rgba(0, 0, 0, 0.65),
-    -6px -6px 14px rgba(255, 255, 255, 0.05);
+    0 10px 24px rgba(0, 20, 24, 0.32),
+    0 0 0 1px rgba(102, 165, 173, 0.55);
   transition:
     box-shadow 0.15s ease,
     transform 0.15s ease,
-    opacity 0.15s ease;
+    opacity 0.15s ease,
+    background-color 0.15s ease;
 }
 .neo-btn-primary:active:not(:disabled) {
   transform: translateY(1px);
+  background: #b4d5dd;
   box-shadow:
-    2px 2px 6px rgba(0, 0, 0, 0.7),
-    -2px -2px 6px rgba(255, 255, 255, 0.04);
+    0 4px 12px rgba(0, 20, 24, 0.35),
+    0 0 0 1px rgba(102, 165, 173, 0.7);
 }
 .neo-btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+.neo-btn-primary .text-accent,
+.neo-btn-primary [class*="text-"] {
+  color: inherit;
+}
 .neo-input {
-  background: var(--color-card);
+  background: rgba(0, 59, 70, 0.48);
   border-radius: 1rem;
   box-shadow: var(--shadow-neo-inset-sm);
   outline: none;
   color: var(--color-ink);
 }
 .neo-input::placeholder {
-  color: #7d8796;
+  color: rgba(196, 223, 230, 0.78);
 }
 .neo-input:focus {
   box-shadow:
     var(--shadow-neo-inset-sm),
-    0 0 0 2px rgba(255, 204, 0, 0.55);
+    0 0 0 2px rgba(102, 165, 173, 0.72);
 }
 
 /* Карта */
 .leaflet-container {
-  background: #0b0d10;
+  background: #003b46;
   font-family: inherit;
 }
 .leaflet-control-attribution {
   font-size: 10px;
-  background: rgba(11, 13, 16, 0.78) !important;
-  color: #9aa3af;
+  background: rgba(0, 59, 70, 0.82) !important;
+  color: #c4dfe6;
 }
 .leaflet-control-attribution a {
-  color: #ffcc00;
+  color: #66a5ad;
 }
 /* Свечение внешнего слоя маршрута и машины на тёмной подложке. */
 .route-glow {
-  filter: drop-shadow(0 0 5px rgba(255, 204, 0, 0.85));
+  filter: drop-shadow(0 0 5px rgba(102, 165, 173, 0.9));
 }
 .car-marker {
-  filter: drop-shadow(0 0 6px rgba(255, 204, 0, 0.7));
+  filter: drop-shadow(0 0 6px rgba(102, 165, 173, 0.8));
 }
 
 .pulse-dot {
@@ -163,25 +190,23 @@ body {
   display: none !important;
 }
 
-/* Тёмный вид карты: фильтр поверхобычных тайлов (не зависит от CARTO CDN). */
+/* Тёмный вид карты: фильтр поверх обычных тайлов (не зависит от CARTO CDN). */
 .dark-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.88) saturate(0.75);
 }
 .dark-map .leaflet-container {
-  background: #0b0d10;
+  background: #003b46;
 }
 
-/* Утилиты, которые активно используются в разметке, но отсутствуют в теме.
-   Обычные классы в конце файла: они не заменяют и не ломают существующие .neo-*.
-   Цвета подобраны под тёмную неоморфную палитру (#0b0d10 / #16191f). */
+/* Вспомогательные классы поверхности и рамок палитры. */
 .bg-surface {
-  background-color: #16191f;
+  background-color: #07575b;
 }
 .bg-surface-muted {
-  background-color: #1f242c;
+  background-color: rgba(7, 87, 91, 0.62);
 }
 .border-border {
-  border-color: #2a303a;
+  border-color: rgba(102, 165, 173, 0.38);
 }
 .scrollbar-hide {
   scrollbar-width: none;

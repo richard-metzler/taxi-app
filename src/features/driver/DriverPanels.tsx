@@ -3,21 +3,23 @@
 import type { ReactNode } from "react";
 import { formatPhone } from "@/core/phone";
 import { buildNavigatorUrl } from "@/core/navigator-links";
+import { DRIVER_ARRIVAL_MAX_DISTANCE_METERS } from "@/core/waiting";
 import { Button } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
+import { WaitingTimer } from "@/features/waiting/WaitingTimer";
 import { driverStatusText, type AvailableOrderView, type DriverOrderView, type DriverStateView } from "@/shared/driver-types";
 import { formatDistance, formatDuration, formatMoney, NAVIGATOR_TEXT, type UserProfile } from "@/shared/types";
 
-/** Токены эталона tuber: жёлтый акцент и синее свечение колец. */
-const BLUE_RING = {
-  border: "1.5px solid #5B8FE8",
-  boxShadow: "0 0 18px rgba(91,143,232,0.55), inset 0 0 12px rgba(91,143,232,0.18)",
+/** Акцентные токены палитры: рамка и свечение вокруг круглых действий. */
+const ACCENT_RING = {
+  border: "1.5px solid #66a5ad",
+  boxShadow: "0 0 18px rgba(102,165,173,0.55), inset 0 0 12px rgba(102,165,173,0.18)",
 } as const;
-const CTA = "!min-h-12 !rounded-2xl !text-base !font-extrabold !text-[#1a1200] [&_svg]:!text-[#1a1200]";
+const CTA = "!min-h-12 !rounded-2xl !text-base !font-extrabold !text-[#003b46] [&_svg]:!text-[#003b46]";
 const SECONDARY =
   "flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-sm font-semibold text-white/90 backdrop-blur-xl transition active:scale-[0.99] disabled:opacity-50";
 
-/** Тонкое кольцо прогресса с числом внутри — как таймер на эталоне. */
+/** Тонкое кольцо прогресса с числом внутри. */
 export function TuberRing({
   value,
   unit = "мин",
@@ -33,41 +35,43 @@ export function TuberRing({
   return (
     <div className="relative h-24 w-24 shrink-0">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3.5" />
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(102,165,173,0.22)" strokeWidth="3.5" />
         <circle
           cx="50"
           cy="50"
           r={radius}
           fill="none"
-          stroke="#FFC400"
+          stroke="#66a5ad"
           strokeWidth="3.5"
           strokeLinecap="round"
           strokeDasharray={`${circumference * clamped} ${circumference}`}
-          style={{ filter: "drop-shadow(0 0 6px rgba(255,196,0,0.8))" }}
+          style={{ filter: "drop-shadow(0 0 6px rgba(102,165,173,0.9))" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-2xl font-black leading-none text-white">{String(value).padStart(2, "0")}</span>
-        <span className="mt-0.5 text-[10px] font-semibold text-white/65">{unit}</span>
+        <span className="mt-0.5 text-[10px] font-semibold text-white/85">{unit}</span>
       </div>
     </div>
   );
 }
 
-/** Точка маршрута с жёлтым кольцом — визуальный маркер эталона. */
-function PointRow({ mark, label, address, tone = "yellow" }: { mark: string; label: string; address: string; tone?: "yellow" | "blue" }) {
-  const yellow = tone === "yellow";
+/** Точка маршрута: подача — акцентное кольцо, назначение — светлое кольцо палитры. */
+function PointRow({ mark, label, address, tone = "accent" }: { mark: string; label: string; address: string; tone?: "accent" | "light" }) {
+  const accent = tone === "accent";
   return (
     <div className="flex items-start gap-3">
       <span
         className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
-          yellow ? "border-2 border-[#FFC400] bg-[#FFC400]/10 text-[#FFC400]" : "border-2 border-[#5B8FE8] bg-[#5B8FE8]/15 text-white"
+          accent
+            ? "border-2 border-[#66a5ad] bg-[#66a5ad]/10 text-[#c4dfe6]"
+            : "border-2 border-[#c4dfe6]/55 bg-[#c4dfe6]/10 text-[#c4dfe6]"
         }`}
       >
         {mark}
       </span>
       <div className="min-w-0">
-        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/50">{label}</div>
+        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/85">{label}</div>
         <div className="truncate text-sm font-semibold text-white">{address}</div>
       </div>
     </div>
@@ -78,7 +82,7 @@ function PointRow({ mark, label, address, tone = "yellow" }: { mark: string; lab
 function RoundItem({ glyph, label, href, onClick }: { glyph: ReactNode; label: string; href?: string; onClick?: () => void }) {
   const inner = (
     <>
-      <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full text-2xl text-white" style={BLUE_RING}>
+      <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full text-2xl text-white" style={ACCENT_RING}>
         {glyph}
       </span>
       <span className="text-center text-[13px] font-medium leading-tight text-white/85">{label}</span>
@@ -113,22 +117,22 @@ export function OfflinePanel({
           <TaxiArt view="front" className="absolute inset-0" />
         </div>
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/55">Автомобиль</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/85">Автомобиль</div>
           {vehicle ? (
             <>
               <div className="truncate text-lg font-extrabold text-white">
                 {vehicle.brand} {vehicle.model}
               </div>
-              <div className="truncate text-xs text-white/65">
+              <div className="truncate text-xs text-white/85">
                 {vehicle.color.toLowerCase()} · {vehicle.plate} · {vehicle.tariffName}
               </div>
             </>
           ) : (
-            <div className="text-sm text-white/70">Не указан</div>
+            <div className="text-sm text-white/85">Не указан</div>
           )}
         </div>
       </div>
-      <p className="mt-4 text-sm text-white/70">
+      <p className="mt-4 text-sm text-white/85">
         Выйдите на линию, чтобы получать заказы рядом. Нужен доступ к геолокации.
       </p>
       <Button id="driver-go-online" variant="primary" loading={busy} onClick={onGoOnline} className={`mt-4 w-full ${CTA}`}>
@@ -160,13 +164,13 @@ export function OnlinePanel({
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-extrabold text-white">Заказы рядом</h2>
-        <span className="text-xs text-white/60">
+        <span className="text-xs text-white/85">
           {available.length > 0 ? `${available.length} ${available.length === 1 ? "предложение" : "предложений"}` : "Ожидаем заказы"}
         </span>
       </div>
 
       {available.length === 0 ? (
-        <GlassCard className="px-4 py-6 text-center text-sm text-white/65">
+        <GlassCard className="px-4 py-6 text-center text-sm text-white/85">
           Заказов рядом пока нет. Новые появятся здесь автоматически.
         </GlassCard>
       ) : (
@@ -178,19 +182,19 @@ export function OnlinePanel({
                 key={order.id}
                 data-order-id={order.id}
                 className={`rounded-[24px] border bg-white/10 p-4 backdrop-blur-2xl transition ${
-                  selected ? "border-[#FFC400]/70 shadow-[0_0_22px_rgba(255,196,0,0.18)]" : "border-white/20"
+                  selected ? "border-[#66a5ad]/70 shadow-[0_0_22px_rgba(102,165,173,0.18)]" : "border-white/20"
                 }`}
               >
                 <button type="button" className="flex w-full flex-col gap-2.5 text-left" onClick={() => onSelect(selected ? null : order.id)}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-[#FFC400]/45 bg-[#FFC400]/10 px-2.5 py-1 text-[11px] font-bold text-[#FFC400]">
+                    <span className="rounded-full border border-[#66a5ad]/45 bg-[#66a5ad]/10 px-2.5 py-1 text-[11px] font-bold text-[#c4dfe6]">
                       {order.tariffName}
                     </span>
-                    <span className="text-xl font-black text-[#FFC400]">{formatMoney(order.price)}</span>
+                    <span className="text-xl font-black text-[#c4dfe6]">{formatMoney(order.price)}</span>
                   </div>
                   <PointRow mark="А" label="Подача" address={order.pickup.address} />
-                  <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="blue" />
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 pl-9 text-xs text-white/60">
+                  <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="light" />
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 pl-9 text-xs text-white/85">
                     <span>До подачи {formatDistance(order.distanceToPickupMeters)}</span>
                     <span>
                       {formatDistance(order.tripDistanceMeters)} · {formatDuration(order.tripDurationSeconds)}
@@ -223,12 +227,14 @@ export function OnlinePanel({
 /** Панель текущего заказа: крупный таймер, кольцевые действия и шаги поездки. */
 export function ActiveOrderPanel({
   order,
+  serverNow,
   navigator,
   busy,
   onAction,
   onDecline,
 }: {
   order: DriverOrderView;
+  serverNow: string | null;
   navigator: UserProfile["navigator"];
   busy: boolean;
   onAction: () => void;
@@ -237,22 +243,26 @@ export function ActiveOrderPanel({
   const target = order.status === "in_progress" ? order.destination : order.pickup;
   const navigatorUrl = buildNavigatorUrl(navigator, target);
   const minutes = Math.max(1, Math.round(order.durationSeconds / 60));
+  const arrivalBlocked = order.nextAction?.action === "arrived" && !order.canArrive;
+  const exitingTime = order.passengerExitingAt
+    ? new Date(order.passengerExitingAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+    : null;
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="pulse-dot inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#FFC400]" />
+            <span className="pulse-dot inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#66a5ad]" />
             <h2 className="truncate text-2xl font-black text-white">{driverStatusText(order.status)}</h2>
           </div>
-          <p className="mt-0.5 text-sm text-white/65">
+          <p className="mt-0.5 text-sm text-white/85">
             {order.status === "in_progress" ? "Везём пассажира в точку назначения" : "Подъезжайте к точке подачи"}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Стоимость</div>
-          <div className="text-xl font-black text-[#FFC400]">{formatMoney(order.price)}</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/85">Стоимость</div>
+          <div className="text-xl font-black text-[#c4dfe6]">{formatMoney(order.price)}</div>
         </div>
       </div>
 
@@ -260,9 +270,9 @@ export function ActiveOrderPanel({
         <div className="flex items-center gap-3">
           <TuberRing value={minutes} unit="мин" progress={0.72} />
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">В пути</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/85">В пути</div>
             <div className="text-base font-extrabold text-white">{formatDuration(order.durationSeconds)}</div>
-            <div className="text-xs text-white/60">{formatDistance(order.distanceMeters)}</div>
+            <div className="text-xs text-white/85">{formatDistance(order.distanceMeters)}</div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -271,15 +281,47 @@ export function ActiveOrderPanel({
         </div>
       </GlassCard>
 
+      {order.status === "driver_waiting" ? (
+        <GlassCard className="flex flex-col gap-3 p-4" data-testid="driver-waiting">
+          <div className="flex items-center gap-3">
+            <WaitingTimer arrivedAt={order.arrivedAt} serverNow={serverNow} active size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c4dfe6]">
+                Бесплатное ожидание · 3 мин
+              </div>
+              <div className="mt-0.5 text-base font-extrabold text-[#c4dfe6]">
+                {order.passengerExitingAt ? "Пассажир выходит к автомобилю" : "Ожидаем пассажира"}
+              </div>
+              {order.passengerExitingAt ? (
+                <div
+                  className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#c4dfe6]"
+                  data-testid="passenger-exiting-event"
+                >
+                  <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-[#66a5ad]" aria-hidden="true" />
+                  «Выхожу» в {exitingTime}
+                </div>
+              ) : (
+                <div className="mt-0.5 text-xs text-[#c4dfe6]/90">Пассажир ещё не отметил выход</div>
+              )}
+            </div>
+          </div>
+          {order.passengerExitingAt ? (
+            <div className="rounded-xl border border-[#66a5ad]/55 bg-[#003b46]/55 px-3 py-2 text-sm font-bold text-[#c4dfe6]">
+              Пассажир выходит к автомобилю — будьте готовы к посадке
+            </div>
+          ) : null}
+        </GlassCard>
+      ) : null}
+
       <GlassCard className="flex items-center gap-3 p-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#FFC400] bg-[#FFC400]/10 text-lg font-black text-[#FFC400]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#66a5ad] bg-[#66a5ad]/10 text-lg font-black text-[#c4dfe6]">
           {order.passenger.name.charAt(0)}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Пассажир</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/85">Пассажир</div>
           <div className="truncate font-extrabold text-white">{order.passenger.name}</div>
         </div>
-        <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-[#FFC400] backdrop-blur-xl">
+        <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-[#c4dfe6] backdrop-blur-xl">
           {formatPhone(order.passenger.phone)}
         </a>
       </GlassCard>
@@ -287,23 +329,46 @@ export function ActiveOrderPanel({
       <GlassCard className="flex flex-col gap-3 p-4">
         <PointRow mark="А" label="Подача" address={order.pickup.address} />
         <div className="ml-3 h-4 w-px bg-white/20" aria-hidden="true" />
-        <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="blue" />
+        <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="light" />
       </GlassCard>
 
       <a
         href={navigatorUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-[#FFC400] backdrop-blur-xl"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-[#c4dfe6] backdrop-blur-xl"
       >
         <span aria-hidden="true">🧭</span>
         Открыть в навигаторе: {NAVIGATOR_TEXT[navigator]} ↗
       </a>
 
       {order.nextAction ? (
-        <Button id="driver-next-action" variant="primary" loading={busy} onClick={onAction} className={`w-full ${CTA}`}>
-          {order.nextAction.label}
-        </Button>
+        <>
+          <Button
+            id="driver-next-action"
+            variant="primary"
+            loading={busy}
+            disabled={arrivalBlocked}
+            onClick={onAction}
+            className={`w-full ${CTA}`}
+          >
+            {order.nextAction.label}
+          </Button>
+          {order.nextAction.action === "arrived" ? (
+            <p
+              className={`text-center text-xs font-semibold ${
+                arrivalBlocked ? "text-[#c4dfe6]" : "text-[#c4dfe6]/90"
+              }`}
+              role={arrivalBlocked ? "status" : undefined}
+            >
+              {order.distanceToPickupMeters === null
+                ? `Определяем ваше местоположение… «Прибыл» доступно в радиусе ${DRIVER_ARRIVAL_MAX_DISTANCE_METERS} м`
+                : arrivalBlocked
+                  ? `До точки подачи ${formatDistance(order.distanceToPickupMeters)} — «Прибыл» доступно не дальше ${DRIVER_ARRIVAL_MAX_DISTANCE_METERS} м`
+                  : `Вы в ${formatDistance(order.distanceToPickupMeters)} от точки подачи — можно отметить прибытие`}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </section>
   );

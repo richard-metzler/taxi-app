@@ -8,7 +8,7 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
   const v = driver.vehicle;
   return (
     <GlassCard className="flex items-center gap-3 p-4">
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#FFC400] bg-[#FFC400]/10 text-2xl font-black text-[#FFC400]">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#66a5ad] bg-[#66a5ad]/10 text-2xl font-black text-[#c4dfe6]">
         {driver.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={driver.photoUrl} alt={driver.name} className="h-full w-full object-cover" />
@@ -21,7 +21,7 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
           <div className="truncate text-base font-extrabold text-white">{driver.name}</div>
         </div>
         {v ? (
-          <div className="flex items-center gap-1.5 text-sm text-white/70">
+          <div className="flex items-center gap-1.5 text-sm text-white/85">
             <span className="relative h-5 w-8 shrink-0">
               <TaxiArt view="front" className="absolute inset-0" />
             </span>
@@ -31,7 +31,7 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
           </div>
         ) : null}
         {showEta && driver.distanceToPassengerMeters !== null ? (
-          <div className="text-xs font-semibold text-[#FFC400]">
+          <div className="text-xs font-semibold text-[#c4dfe6]">
             {formatDistance(driver.distanceToPassengerMeters)} до вас
             {driver.etaSeconds !== null ? ` · прибудет через ${formatDuration(driver.etaSeconds)}` : ""}
           </div>

@@ -33,7 +33,7 @@ export function TuberHeader({
 export function GlassCard({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <section
-      className={`rounded-[28px] border border-white/20 bg-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-2xl ${className}`}
+      className={`rounded-[28px] border border-[#66a5ad]/40 bg-[#07575b]/80 shadow-[0_18px_50px_rgba(0,20,24,0.35)] backdrop-blur-2xl ${className}`}
     >
       {children}
     </section>
@@ -45,7 +45,7 @@ export function RoundAction({ glyph, label, onClick }: { glyph: ReactNode; label
     <button type="button" onClick={onClick} className="flex w-[92px] flex-col items-center gap-2 text-white">
       <span
         className="flex h-[58px] w-[58px] items-center justify-center rounded-full text-2xl"
-        style={{ border: "1.5px solid #5B8FE8", boxShadow: "0 0 18px rgba(91,143,232,0.55), inset 0 0 12px rgba(91,143,232,0.18)" }}
+        style={{ border: "1.5px solid #66a5ad", boxShadow: "0 0 18px rgba(102,165,173,0.55), inset 0 0 12px rgba(102,165,173,0.18)" }}
       >
         {glyph}
       </span>
@@ -69,16 +69,16 @@ export function TaxiArt({ view, className = "" }: { view: "front" | "top"; class
   );
 }
 
-/** Фон эталона: почти чёрный верх и синий подсвет снизу. */
+/** Фон приложения: глубокий #003b46, поверхность #07575b и мягкий акцентный подсвет снизу. */
 export function TuberBackdrop({ blue = false }: { blue?: boolean }) {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       <div className={blue
-        ? "absolute inset-0 bg-[linear-gradient(180deg,#1C4283_0%,#5093D6_52%,#153A90_100%)]"
-        : "absolute inset-0 bg-[#07071A]"}
+        ? "absolute inset-0 bg-[linear-gradient(180deg,#07575b_0%,#003b46_52%,#07575b_100%)]"
+        : "absolute inset-0 bg-[#003b46]"}
       />
       {!blue ? (
-        <div className="absolute inset-x-0 bottom-0 h-[44%] bg-[radial-gradient(ellipse_at_50%_100%,#4E8FE0_0%,#2C5DAA_45%,rgba(7,7,26,0)_78%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-[44%] bg-[radial-gradient(ellipse_at_50%_100%,rgba(102,165,173,0.42)_0%,rgba(7,87,91,0.45)_45%,rgba(0,59,70,0)_78%)]" />
       ) : null}
     </div>
   );

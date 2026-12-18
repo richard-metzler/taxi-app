@@ -5,6 +5,7 @@ import { driverLocations, drivers, orderEvents, orders, vehicles, users, type Or
 import { bearingDegrees, lerpLatLng, offsetLatLng, pointAlongPolyline, type LatLng } from "@/core/geo";
 import { buildRoute } from "./routing";
 import { newId } from "./ids";
+import { FREE_WAIT_MS } from "@/core/waiting";
 import { sendMaxNotification } from "@/shared/max-notify";
 
 /**
@@ -20,7 +21,7 @@ export const SEARCH_TIMEOUT_MS = 600_000; // 10 минут
 /** Позиция реального водителя считается актуальной, если обновлялась не позднее этого срока. */
 export const LIVE_LOCATION_MAX_AGE_MS = 300_000; // 5 минут (было 90 секунд)
 const ASSIGNED_TO_ARRIVING_MS = 4_000;
-const WAITING_MS = 8_000;
+const WAITING_MS = FREE_WAIT_MS;
 
 const EVENT_TEXTS: Record<string, { title: string; body: string }> = {
   driver_assigned: { title: "Водитель найден", body: "Водитель принял ваш заказ" },
@@ -31,6 +32,7 @@ const EVENT_TEXTS: Record<string, { title: string; body: string }> = {
   cancelled: { title: "Заказ отменён", body: "К сожалению, нет доступных водителей" },
   passenger_cancelled: { title: "Заказ отменён", body: "Вы отменили заказ" },
   driver_declined: { title: "Водитель отказался", body: "Ищем другого водителя" },
+  passenger_exiting: { title: "Вы выходите", body: "Водитель получил уведомление, что вы выходите к автомобилю" },
 };
 
 async function addEvent(order: Order, type: string): Promise<void> {
@@ -222,7 +224,12 @@ export async function advanceSimulation(order: Order): Promise<Order> {
     const progress = elapsed / sim.approachSeconds;
     if (progress >= 1) {
       await setDriverLocation(driverId, pickup, 0);
-      current = await transition(current, "driver_arriving", { status: "driver_waiting", arrivedAt: now }, "driver_waiting");
+      current = await transition(
+        current,
+        "driver_arriving",
+        { status: "driver_waiting", arrivedAt: now, passengerExitingAt: null },
+        "driver_waiting",
+      );
     } else {
       // Двигаемся по маршруту (если он есть), иначе по прямой
       const route = sim.approachRoute || [[start.latitude, start.longitude], [pickup.latitude, pickup.longitude]];
