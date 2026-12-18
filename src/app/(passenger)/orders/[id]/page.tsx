@@ -2,17 +2,26 @@
 
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { LatLng } from "@/core/geo";
+import { buildOrderCollapsedSummary, resolveSheetSwipe, shouldAutoExpandOrderSheet } from "@/core/collapsible";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { Button, Spinner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { DriverCard } from "@/features/driver_tracking/DriverCard";
+import { useApproachRoute } from "@/features/ride_order/useApproachRoute";
 import { useOrder } from "@/features/ride_order/useOrder";
 import { api, ApiError } from "@/shared/api";
 import { useSession } from "@/shared/session";
-import { formatDistance, formatDuration, formatMoney, ORDER_STATUS_TEXT } from "@/shared/types";
+import { formatDistance, formatDuration, formatMoney, ORDER_STATUS_TEXT, type OrderStatus } from "@/shared/types";
 
 const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
+
+/** Круглая кнопка над картой: тонкая синяя рамка и свечение как в эталоне. */
+const ROUND_GLOW = {
+  border: "1.5px solid #5B8FE8",
+  boxShadow: "0 0 18px rgba(91,143,232,0.55), inset 0 0 12px rgba(91,143,232,0.18)",
+};
 
 function statusDescription(status: string, etaMinutes: number | null): string {
   switch (status) {
@@ -42,13 +51,37 @@ export default function OrderPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [notice, setNotice] = useState("");
+  const [sheetCollapsed, setSheetCollapsed] = useState(false);
+  const [flyTo, setFlyTo] = useState<{ point: LatLng; nonce: number } | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
+  const sheetStartYRef = useRef<number | null>(null);
+  const previousStatusRef = useRef<OrderStatus | null>(null);
+
+  const orderStatus = order?.status ?? null;
+  const approachEnabled = orderStatus === "driver_assigned" || orderStatus === "driver_arriving";
+  const approachRoute = useApproachRoute({
+    orderId,
+    enabled: approachEnabled,
+    driver: order?.driver?.location ?? null,
+    pickup: order?.pickup ?? null,
+    initialRoute: order?.simulation?.approachRoute ?? null,
+  });
 
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // Переход к статусу, требующему действия (водитель ждёт), раскрывает свёрнутую панель.
+  useEffect(() => {
+    if (!orderStatus) return;
+    const previous = previousStatusRef.current;
+    previousStatusRef.current = orderStatus;
+    if (shouldAutoExpandOrderSheet(previous, orderStatus)) {
+      void Promise.resolve().then(() => setSheetCollapsed(false));
+    }
+  }, [orderStatus]);
 
   if (!orderId || orderId === "undefined" || orderId === "null") {
     return (
@@ -172,16 +205,48 @@ export default function OrderPage() {
     );
   }
 
-  const approachRoute =
-    (order.status === "driver_assigned" || order.status === "driver_arriving") &&
-    Array.isArray(order.simulation?.approachRoute) &&
-    order.simulation.approachRoute.length > 1
-      ? (order.simulation.approachRoute as [number, number][])
+  const inProgress = order.status === "in_progress";
+  const tripDriverPoint =
+    inProgress && driver?.location
+      ? { latitude: driver.location.latitude, longitude: driver.location.longitude }
       : null;
+  const pickupPoint = { latitude: order.pickup.latitude, longitude: order.pickup.longitude };
+  const focusPoint = tripDriverPoint ?? pickupPoint;
+  const recenterPoint = tripDriverPoint ?? pickupPoint;
+  const collapsedSummary = buildOrderCollapsedSummary(order);
   const mapCenter = driver?.location
     ? { latitude: driver.location.latitude, longitude: driver.location.longitude }
-    : { latitude: order.pickup.latitude, longitude: order.pickup.longitude };
+    : pickupPoint;
   const searching = order.status === "searching";
+
+  // Свайп шапки панели — та же логика, что у общего CollapsibleSheet.
+  const onSheetPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button, a, input, select, textarea")) return;
+    sheetStartYRef.current = event.clientY;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onSheetPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (sheetStartYRef.current === null) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    const action = resolveSheetSwipe(event.clientY - sheetStartYRef.current);
+    sheetStartYRef.current = null;
+    if (action === "collapse" && !sheetCollapsed) setSheetCollapsed(true);
+    if (action === "expand" && sheetCollapsed) setSheetCollapsed(false);
+  };
+
+  const onSheetPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    sheetStartYRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleRecenter = () => {
+    setFlyTo({ point: recenterPoint, nonce: Date.now() });
+  };
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[#07071A] text-white">
@@ -194,9 +259,14 @@ export default function OrderPage() {
           driver={driver?.location ?? null}
           route={order.routeGeometry}
           driverRoute={approachRoute}
-          showDriverRoute={Boolean(approachRoute)}
+          showDriverRoute={approachEnabled}
+          routeCutAt={tripDriverPoint}
           panelRef={panelRef}
-          focusPoint={order.pickup}
+          focusPoint={focusPoint}
+          focusKey={inProgress ? "trip-driver" : "pickup"}
+          flyTo={flyTo}
+          collapsed={sheetCollapsed}
+          layoutKey={sheetCollapsed}
         />
       </div>
       <div
@@ -208,10 +278,12 @@ export default function OrderPage() {
         }}
       />
 
-      <div className="relative z-10 flex h-full flex-col">
-        <TuberHeader onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
+      <div className="pointer-events-none relative z-10 flex h-full flex-col">
+        <div className="pointer-events-none [&_button]:pointer-events-auto">
+          <TuberHeader onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
+        </div>
 
-        <section className="mt-5 flex flex-col items-center px-8 text-center">
+        <section className="pointer-events-none mt-5 flex flex-col items-center px-8 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#FFC400]/45 bg-[#FFC400]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#FFC400]">
             {searching ? <Spinner className="h-4 w-4" /> : null}
             {ORDER_STATUS_TEXT[order.status]}
@@ -226,8 +298,74 @@ export default function OrderPage() {
 
         <div className="flex-1" />
 
-        <section ref={panelRef} className="mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-md">
-          <GlassCard className="max-h-[62dvh] overflow-y-auto p-4">
+        <div className="pointer-events-none flex justify-end px-4 pb-2">
+          <button
+            type="button"
+            aria-label="Вернуться к автоцентрированию"
+            onClick={handleRecenter}
+            className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-lg text-white backdrop-blur-2xl"
+            style={ROUND_GLOW}
+          >
+            ◎
+          </button>
+        </div>
+
+        <section ref={panelRef} className="pointer-events-auto mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-md">
+          <GlassCard className="flex max-h-[62dvh] flex-col overflow-hidden p-4">
+            <div
+              onPointerDown={onSheetPointerDown}
+              onPointerUp={onSheetPointerUp}
+              onPointerCancel={onSheetPointerCancel}
+              className="-mx-4 -mt-1 flex touch-pan-x flex-col gap-2 px-4 pb-2 select-none"
+            >
+              <div className="mx-auto h-1.5 w-11 rounded-full bg-white/25" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-3">
+                {sheetCollapsed ? (
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    aria-controls="order-sheet-body"
+                    onClick={() => setSheetCollapsed(false)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <span className="shrink-0 rounded-full bg-[#FFC400] px-2.5 py-1 text-xs font-bold text-[#07071A]">
+                      {collapsedSummary.badge}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-bold text-white">{collapsedSummary.title}</span>
+                      <span className="block truncate text-xs text-white/55">{collapsedSummary.subtitle}</span>
+                    </span>
+                  </button>
+                ) : (
+                  <div className="min-w-0 flex-1 text-[15px] font-bold text-white">Детали заказа</div>
+                )}
+
+                <button
+                  type="button"
+                  aria-label={sheetCollapsed ? "Развернуть панель" : "Свернуть панель"}
+                  aria-expanded={!sheetCollapsed}
+                  aria-controls="order-sheet-body"
+                  onClick={() => setSheetCollapsed(!sheetCollapsed)}
+                  className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#FFC400]"
+                >
+                  <span>{sheetCollapsed ? "Развернуть" : "Карта"}</span>
+                  <svg
+                    className={`h-4 w-4 transition-transform duration-200 ${sheetCollapsed ? "rotate-180" : ""}`}
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="order-sheet-body"
+              hidden={sheetCollapsed}
+              className={sheetCollapsed ? "hidden" : "flex min-h-0 flex-1 flex-col overflow-y-auto"}
+            >
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
@@ -289,6 +427,7 @@ export default function OrderPage() {
             ) : (
               <p className="mt-3 text-center text-xs text-white/55">Поездка уже началась — отмена недоступна.</p>
             )}
+            </div>
           </GlassCard>
         </section>
       </div>

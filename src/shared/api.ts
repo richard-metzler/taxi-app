@@ -244,6 +244,23 @@ export const api = {
     estimate: (pickup: Place, destination: Place) =>
       request<EstimateView>("/api/fare/estimate", { method: "POST", body: { pickup, destination } }),
   },
+  route: {
+    /** Автомобильный маршрут по дорогам через серверный OSRM. */
+    driving: (from: { latitude: number; longitude: number }, to: { latitude: number; longitude: number }) => {
+      const p = new URLSearchParams({
+        fromLat: String(from.latitude),
+        fromLng: String(from.longitude),
+        toLat: String(to.latitude),
+        toLng: String(to.longitude),
+      });
+      return request<{
+        distanceMeters: number;
+        durationSeconds: number;
+        geometry: [number, number][];
+        source: "osrm" | "fallback";
+      }>(`/api/route?${p}`);
+    },
+  },
   orders: {
     create: (estimateId: string, tariffId: string) =>
       request<{ orderId: string; status: string }>("/api/orders", { method: "POST", body: { estimateId, tariffId } }),

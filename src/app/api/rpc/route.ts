@@ -16,6 +16,7 @@ import * as ordersActive from "../orders/active/route";
 import * as ordersEvents from "../orders/events/route";
 import * as ordersRoot from "../orders/route";
 import * as profile from "../profile/route";
+import * as routeDriving from "../route/route";
 import * as systemStatus from "../system/status/route";
 import * as driverRoot from "../driver/route";
 import * as driverStatus from "../driver/status/route";
@@ -57,6 +58,7 @@ const ROUTES: RouteDef[] = [
   { method: "GET", pattern: /^\/api\/geocode\/search$/, run: (req) => geocodeSearch.GET(req) },
   { method: "GET", pattern: /^\/api\/geocode\/reverse$/, run: (req) => geocodeReverse.GET(req) },
   { method: "POST", pattern: /^\/api\/fare\/estimate$/, run: (req) => fareEstimate.POST(req) },
+  { method: "GET", pattern: /^\/api\/route$/, run: (req) => routeDriving.GET(req) },
   { method: "GET", pattern: /^\/api\/orders$/, run: () => ordersRoot.GET() },
   { method: "POST", pattern: /^\/api\/orders$/, run: (req) => ordersRoot.POST(req) },
   { method: "GET", pattern: /^\/api\/orders\/active$/, run: () => ordersActive.GET() },

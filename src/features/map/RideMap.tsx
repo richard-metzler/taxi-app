@@ -5,6 +5,11 @@ import L from "leaflet";
 import type { LatLng } from "@/core/geo";
 import { getMapProviderConfig, type MapProviderId } from "@/core/map-provider";
 import { computeMapInsets, offsetCenterForPoint, type MapInsets } from "./map-camera";
+import {
+  buildDriverRoutePoints,
+  sliceRouteFromPoint,
+  type RoutePoint,
+} from "./route-geometry";
 
 export type RideMapProps = {
   center: LatLng;
@@ -35,6 +40,15 @@ export type RideMapProps = {
    */
   focusPoint?: LatLng | null;
   /**
+   * Идентификатор цели фокуса. Пока он не меняется (например, водитель едет),
+   * обновление координат не сбрасывает ручное управление картой.
+   */
+  focusKey?: string;
+  /**
+   * Точка, с которой обрезается маршрут поездки: пройденная часть линии скрывается.
+   */
+  routeCutAt?: LatLng | null;
+  /**
    * Свёрнуто ли нижнее окно заказа. Развёрнутое окно уменьшает карту, чтобы целиком
    * поместился маршрут; свёрнутое — увеличивает (зум выше на уровень).
    */
@@ -43,6 +57,15 @@ export type RideMapProps = {
   flyTo?: { point: LatLng; nonce: number } | null;
   className?: string;
 };
+
+function sameRoutePoints(a: readonly RoutePoint[], b: readonly RoutePoint[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i][0] !== b[i][0] || a[i][1] !== b[i][1]) return false;
+  }
+  return true;
+}
 
 function makeIcon(html: string, size: number): L.DivIcon {
   return L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
@@ -98,6 +121,8 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   const routeGlowRef = useRef<L.Polyline | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
   const driverRouteRef = useRef<L.Polyline | null>(null);
+  const appliedRouteRef = useRef<RoutePoint[] | null>(null);
+  const appliedDriverRouteRef = useRef<RoutePoint[] | null>(null);
   const callbacksRef = useRef({ onPickupDragEnd: props.onPickupDragEnd, onMapClick: props.onMapClick });
   // Последнее применённое положение камеры: не запускаем повторную анимацию,
   // если цель подгонки/центрирования не изменилась.
@@ -114,6 +139,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   // Какие данные уже подгонялись: смена только высоты панели не должна сбрасывать manualRef.
   const lastFitDataKeyRef = useRef<string | null>(null);
   const lastFocusPointKeyRef = useRef<string | null>(null);
+  const lastFocusTargetKeyRef = useRef<string | null>(null);
   // Явная команда центрирования (кнопка «моё местоположение», первая геолокация).
   const flyToHandledRef = useRef<number | null>(null);
   const flyToIntentRef = useRef<{
@@ -133,6 +159,40 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   const focusLat = props.focusPoint?.latitude ?? null;
   const focusLng = props.focusPoint?.longitude ?? null;
   const focusPointKey = focusLat !== null && focusLng !== null ? `${focusLat},${focusLng}` : null;
+  const focusTargetKey =
+    focusLat !== null && focusLng !== null ? props.focusKey ?? focusPointKey : null;
+
+  const routeCutLat = props.routeCutAt?.latitude ?? null;
+  const routeCutLng = props.routeCutAt?.longitude ?? null;
+  // Обычный маршрут (в т.ч. маршрут поездки): на экране активной поездки его
+  // пройденная часть обрезается по позиции водителя, остальные экраны не меняются.
+  const visibleRoute = useMemo<RoutePoint[] | null>(() => {
+    if (!props.route || props.route.length < 2) return null;
+    if (routeCutLat === null || routeCutLng === null) return props.route;
+    const remaining = sliceRouteFromPoint(props.route, {
+      latitude: routeCutLat,
+      longitude: routeCutLng,
+    });
+    return remaining.length > 1 ? remaining : null;
+  }, [props.route, routeCutLat, routeCutLng]);
+
+  const driverLat = props.driver?.latitude ?? null;
+  const driverLng = props.driver?.longitude ?? null;
+  const pickupLat = props.pickup?.latitude ?? null;
+  const pickupLng = props.pickup?.longitude ?? null;
+  // Пунктир водителя: дорожный маршрут от текущей позиции до пассажира,
+  // а при отсутствии/ошибке построения — прямая линия как временный fallback.
+  const driverRoutePoints = useMemo<RoutePoint[] | null>(() => {
+    if (!props.showDriverRoute || driverLat === null || driverLng === null || pickupLat === null || pickupLng === null) {
+      return null;
+    }
+    const points = buildDriverRoutePoints(
+      { latitude: driverLat, longitude: driverLng },
+      { latitude: pickupLat, longitude: pickupLng },
+      props.driverRoute,
+    );
+    return points.length > 1 ? points : null;
+  }, [props.showDriverRoute, driverLat, driverLng, pickupLat, pickupLng, props.driverRoute]);
 
   // Ключ геометрии для автоподгонки: отличает новую подгонку от изменения высоты панели.
   // Живые позиции (driver/userLocation) сюда не входят — они не должны сбрасывать
@@ -225,6 +285,8 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       routeGlowRef.current = null;
       routeRef.current = null;
       driverRouteRef.current = null;
+      appliedRouteRef.current = null;
+      appliedDriverRouteRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -301,15 +363,27 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   }, [props.driver]);
 
   // Маршрут: два слоя — широкое жёлтое свечение и яркая жёлтая линия поверх него.
+  // Слои переиспользуются и обновляются точечно, без удаления/дублей на каждом шаге.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    routeGlowRef.current?.remove();
-    routeRef.current?.remove();
-    routeGlowRef.current = null;
-    routeRef.current = null;
-    if (props.route && props.route.length > 1) {
-      routeGlowRef.current = L.polyline(props.route, {
+    if (!visibleRoute) {
+      routeGlowRef.current?.remove();
+      routeRef.current?.remove();
+      routeGlowRef.current = null;
+      routeRef.current = null;
+      appliedRouteRef.current = null;
+      return;
+    }
+    // Опрос заказа присылает новую ссылку на ту же геометрию — не перерисовываем линию.
+    if (routeGlowRef.current && routeRef.current && appliedRouteRef.current && sameRoutePoints(appliedRouteRef.current, visibleRoute)) {
+      return;
+    }
+    appliedRouteRef.current = visibleRoute;
+    if (!routeGlowRef.current || !routeRef.current) {
+      routeGlowRef.current?.remove();
+      routeRef.current?.remove();
+      routeGlowRef.current = L.polyline(visibleRoute, {
         color: "#FFCC00",
         weight: 11,
         opacity: 0.35,
@@ -317,15 +391,18 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
         lineJoin: "round",
         className: "route-glow",
       }).addTo(map);
-      routeRef.current = L.polyline(props.route, {
+      routeRef.current = L.polyline(visibleRoute, {
         color: "#FFD84D",
         weight: 5,
         opacity: 1,
         lineCap: "round",
         lineJoin: "round",
       }).addTo(map);
+    } else {
+      routeGlowRef.current.setLatLngs(visibleRoute);
+      routeRef.current.setLatLngs(visibleRoute);
     }
-  }, [props.route]);
+  }, [visibleRoute]);
 
   // Фактические inset'ы карты: измеряем пересечение карты с панелью заказа и
   // visualViewport (клавиатура, поворот, safe area). Пересчитываем при любом
@@ -540,11 +617,14 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     }
     if (focusLat === null || focusLng === null) {
       lastFocusPointKeyRef.current = null;
+      lastFocusTargetKeyRef.current = null;
       return;
     }
-    const changed = lastFocusPointKeyRef.current !== focusPointKey;
-    if (changed) {
-      lastFocusPointKeyRef.current = focusPointKey;
+    // При смене цели (пассажир → водитель) возвращаем автоцентрирование.
+    // Движение той же цели (обновление координат водителя) ручное управление не сбрасывает.
+    const targetChanged = lastFocusTargetKeyRef.current !== focusTargetKey;
+    if (targetChanged) {
+      lastFocusTargetKeyRef.current = focusTargetKey;
       manualRef.current = false;
       lastCameraRef.current = null;
       flyToIntentRef.current = null;
@@ -555,6 +635,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     } else if (manualRef.current) {
       return;
     }
+    lastFocusPointKeyRef.current = focusPointKey;
     focusTimerRef.current = window.setTimeout(() => {
       focusTimerRef.current = null;
       const map = mapRef.current;
@@ -586,7 +667,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
         focusTimerRef.current = null;
       }
     };
-  }, [focusPointKey, focusLat, focusLng, insets, runProgrammatic]);
+  }, [focusPointKey, focusTargetKey, focusLat, focusLng, insets, runProgrammatic]);
 
   // Внешняя команда центрирования (первая геолокация, «моё местоположение»/«я здесь»):
   // точка ставится в центр видимой области через штатные padding'и Leaflet.
@@ -660,43 +741,36 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   }, [props.layoutKey]);
 
 
-  // Жёлтый пунктир маршрута водителя до пассажира (строится по дорогам и обрезается)
+  // Жёлтый пунктир маршрута водителя до пассажира: дорожный маршрут обрезается
+  // по позиции водителя и обновляется в существующем слое; при ошибке — прямая.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    
-    driverRouteRef.current?.remove();
-    driverRouteRef.current = null;
-
-    if (props.showDriverRoute && props.driver && props.pickup) {
-      // Если передан готовый маршрут, используем его
-      if (props.driverRoute && props.driverRoute.length > 1) {
-        // Обрезаем маршрут: оставляем только часть от текущей позиции водителя до пассажира
-        const fullRoute = props.driverRoute;
-        // Находим ближайшую точку маршрута к водителю
-        let closestIdx = 0;
-        let minDist = Infinity;
-        for (let i = 0; i < fullRoute.length; i++) {
-          const d = Math.abs(fullRoute[i][0] - props.driver.latitude) + Math.abs(fullRoute[i][1] - props.driver.longitude);
-          if (d < minDist) { minDist = d; closestIdx = i; }
-        }
-        
-        const remainingRoute = fullRoute.slice(closestIdx);
-        if (remainingRoute.length > 1) {
-          driverRouteRef.current = L.polyline(remainingRoute, {
-            color: "#FFCC00", weight: 5, opacity: 0.9, dashArray: "8, 8"
-          }).addTo(map);
-          return;
-        }
-      }
-      
-      // Fallback: прямая линия, если маршрута нет
-      driverRouteRef.current = L.polyline(
-        [[props.driver.latitude, props.driver.longitude], [props.pickup.latitude, props.pickup.longitude]],
-        { color: "#FFCC00", weight: 5, opacity: 0.9, dashArray: "8, 8" }
-      ).addTo(map);
+    if (!driverRoutePoints) {
+      driverRouteRef.current?.remove();
+      driverRouteRef.current = null;
+      appliedDriverRouteRef.current = null;
+      return;
     }
-  }, [props.showDriverRoute, props.driver, props.pickup, props.driverRoute]);
+    if (
+      driverRouteRef.current &&
+      appliedDriverRouteRef.current &&
+      sameRoutePoints(appliedDriverRouteRef.current, driverRoutePoints)
+    ) {
+      return;
+    }
+    appliedDriverRouteRef.current = driverRoutePoints;
+    if (!driverRouteRef.current) {
+      driverRouteRef.current = L.polyline(driverRoutePoints, {
+        color: "#FFCC00",
+        weight: 5,
+        opacity: 0.9,
+        dashArray: "8, 8",
+      }).addTo(map);
+    } else {
+      driverRouteRef.current.setLatLngs(driverRoutePoints);
+    }
+  }, [driverRoutePoints]);
 
   return (
     <div
