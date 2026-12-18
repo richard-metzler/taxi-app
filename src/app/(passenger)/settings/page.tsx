@@ -161,7 +161,7 @@ export default function SettingsPage() {
             </div>
           ) : null}
           <Row icon="📱" label="Телефон" value={formatPhone(user.phone)} />
-          <Row icon="🛡️" label="Роль" value="Пассажир" note="Изменяется только администратором системы" />
+          <Row icon="🛡️" label="Роль" value="Пассажир" note="Меняется при входе в другой роли или через «Сменить роль»" />
         </Group>
 
         <Group title="Карта и навигатор">

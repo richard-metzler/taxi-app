@@ -55,7 +55,6 @@ export default function HomePage() {
 
   const sheetStartYRef = useRef<number | null>(null);
   const panelWrapRef = useRef<HTMLDivElement>(null);
-  const [panelHeight, setPanelHeight] = useState(0);
 
   // Восстановление активного заказа
   useEffect(() => {
@@ -84,11 +83,6 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, []);
 
-  const onLocate = async () => {
-    const p = await geo.locate();
-    if (p) setFlyTo({ point: p, nonce: Date.now() });
-  };
-
   const applyPickupFromPoint = useCallback(async (p: LatLng) => {
     setEstimate(null);
     try {
@@ -103,16 +97,34 @@ export default function HomePage() {
     }
   }, []);
 
+  /** Кнопка «Моё местоположение»: центрируем карту и подставляем GPS-точку как адрес подачи. */
+  const onLocate = async () => {
+    const p = await geo.locate();
+    if (!p) return;
+    // Точку и команду центрирования ставим сразу (в одном батче), а адрес
+    // уточняем обратным геокодированием — координаты при этом не меняются,
+    // поэтому автоподгонка не перебьёт центрирование.
+    setEstimate(null);
+    setPickup({ address: "Моё местоположение", latitude: p.latitude, longitude: p.longitude });
+    setPickupText("Моё местоположение");
+    setFlyTo({ point: p, nonce: Date.now() });
+    void applyPickupFromPoint(p);
+  };
+
   // Первичное определение местоположения (при загрузке)
   useEffect(() => {
     if (!user || checkingActive) return;
 
     // Запрашиваем GPS один раз при загрузке
     geo.locate().then((p) => {
-      if (p) {
-        setFlyTo({ point: p, nonce: Date.now() });
-        if (!pickup) void applyPickupFromPoint(p);
+      if (!p) return;
+      if (!pickup) {
+        setEstimate(null);
+        setPickup({ address: "Моё местоположение", latitude: p.latitude, longitude: p.longitude });
+        setPickupText("Моё местоположение");
+        void applyPickupFromPoint(p);
       }
+      setFlyTo({ point: p, nonce: Date.now() });
     }).catch((err) => {
       console.error("Ошибка GPS при загрузке:", err);
     });
@@ -152,7 +164,7 @@ export default function HomePage() {
   };
 
   const placeOrder = async () => {
-    if (!estimate || !selectedTariffId) return;
+    if (!estimate || !selectedTariffId || category !== "ТАКСИ") return;
     setOrdering(true);
     setError(null);
     try {
@@ -171,18 +183,6 @@ export default function HomePage() {
     () => (estimate ? `route-${estimate.estimateId}` : pickup && destination ? `pts-${pickup.latitude}-${destination.latitude}` : ""),
     [estimate, pickup, destination],
   );
-
-  // Реальная высота панели — карта центрируется в свободной области выше неё.
-  useEffect(() => {
-    const node = panelWrapRef.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const height = entries[0]?.contentRect.height ?? 0;
-      void Promise.resolve().then(() => setPanelHeight(height));
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
 
   // Время прибытия считаем на клиенте, чтобы не ломать гидратацию.
   useEffect(() => {
@@ -252,6 +252,7 @@ export default function HomePage() {
       <div className="absolute inset-0">
         <RideMap
           center={DEFAULT_CENTER}
+          provider={user.navigator}
           pickup={pickup}
           destination={destination}
           userLocation={geo.position}
@@ -260,8 +261,8 @@ export default function HomePage() {
           onPickupDragEnd={applyPickupFromPoint}
           fitKey={fitKey}
           flyTo={flyTo}
-          focusPaddingBottom={panelHeight}
-          collapsed={sheetCollapsed || activeInput !== null}
+          panelRef={panelWrapRef}
+          collapsed={sheetCollapsed}
         />
       </div>
 
@@ -427,7 +428,7 @@ export default function HomePage() {
                     placeholder="Адрес отправления"
                     value={pickupText}
                     near={geo.position ?? pickup}
-                    onTextChange={(t) => { setPickupText(t); setEstimate(null); }}
+                    onTextChange={(t) => { setPickupText(t); setPickup(null); setEstimate(null); }}
                     onSelect={(s) => selectPlace(s, "pickup")}
                   />
                 </div>
@@ -439,7 +440,7 @@ export default function HomePage() {
                     placeholder="Адрес назначения"
                     value={destinationText}
                     near={pickup ?? geo.position}
-                    onTextChange={(t) => { setDestinationText(t); setEstimate(null); }}
+                    onTextChange={(t) => { setDestinationText(t); setDestination(null); setEstimate(null); }}
                     onSelect={(s) => selectPlace(s, "destination")}
                   />
                 </div>
@@ -564,11 +565,17 @@ export default function HomePage() {
             <button
               type="button"
               onClick={estimate ? placeOrder : buildRoute}
-              disabled={activeInput !== null || (estimate ? !selectedTariff || ordering : !pickup || !destination || estimating)}
+              disabled={
+                activeInput !== null ||
+                ordering ||
+                (estimate
+                  ? category !== "ТАКСИ" || !selectedTariff
+                  : !pickup || !destination || estimating || category !== "ТАКСИ")
+              }
               className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[25px] bg-[#FFC400] text-[17px] font-bold text-[#07071A] shadow-[0_8px_24px_rgba(255,196,0,0.35)] transition active:scale-[0.99] disabled:opacity-50"
             >
               {estimate ? (ordering ? <Spinner className="h-5 w-5" /> : null) : estimating ? <Spinner className="h-5 w-5" /> : null}
-              {estimate ? "Заказать" : "Построить маршрут"}
+              {category !== "ТАКСИ" ? "Доставка скоро" : estimate ? "Заказать" : "Построить маршрут"}
             </button>
             <button
               type="button"
@@ -593,7 +600,7 @@ export default function HomePage() {
         onClose={() => setDetailsOpen(false)}
         pickupText={pickupText}
         destinationText={destinationText}
-        tariff={selectedTariff ?? null}
+        tariff={category === "ТАКСИ" ? selectedTariff ?? null : null}
         onOrder={placeOrder}
         ordering={ordering}
       />

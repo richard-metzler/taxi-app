@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/shared/session";
 import { setSessionToken } from "@/shared/api";
@@ -309,6 +310,16 @@ export default function LandingPage() {
             </button>
           </form>
         </GlassCard>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm">
+          <Link href="/login" className="font-bold text-[#FFC400] underline underline-offset-4">
+            Войти по телефону и паролю
+          </Link>
+          <span className="text-white/30" aria-hidden="true">·</span>
+          <Link href="/login?role=driver" className="font-bold text-[#FFC400] underline underline-offset-4">
+            Я водитель
+          </Link>
+        </div>
 
         <p className="mt-auto pt-8 text-center text-xs leading-snug text-white/50">
           Продолжая, вы соглашаетесь с правилами сервиса

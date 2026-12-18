@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { AppError, Errors } from "@/core/errors";
 import { newId } from "./ids";
+import { isUniqueViolation } from "./db-errors";
 import { sendMaxNotification } from "@/shared/max-notify";
 import { haversineMeters } from "@/core/geo";
 import { ACTIVE_STATUSES, CANCELLABLE_STATUSES, addOrderEvent, advanceSimulation, releaseDriver } from "./dispatch";
@@ -76,7 +77,7 @@ export async function createOrder(user: User, estimateId: string, tariffId: stri
     }).returning();
   } catch (err) {
     // Partial unique index orders_one_active_per_passenger_idx ловит параллельное создание.
-    if (err && typeof err === "object" && "code" in err && (err as { code?: string }).code === "23505") {
+    if (isUniqueViolation(err)) {
       throw new AppError("active_order_exists", "У вас уже есть активный заказ", 409);
     }
     throw err;
@@ -97,19 +98,11 @@ export async function createOrder(user: User, estimateId: string, tariffId: stri
       for (const d of availableDrivers) {
         if (d.phone && d.phone.startsWith("max_")) {
           const maxId = d.phone.replace("max_", "");
-          const text = `🔔 Новый заказ!\nОткуда: ${order.pickupAddress}\nКуда: ${order.destinationAddress}\nЦена: ${(quote.price / 100).toFixed(0)} ₽\n\nДля принятия заказа нажми Открыть 👇🏻`;
-
-          const keyboard = {
-            buttons: [
-              [
-                { type: "callback", text: "✅ Принять", payload: `accept_order:${order.id}` },
-                { type: "callback", text: "❌ Отказаться", payload: `decline_order:${order.id}` }
-              ]
-            ]
-          };
+          const text = `🔔 Новый заказ!\nОткуда: ${order.pickupAddress}\nКуда: ${order.destinationAddress}\nЦена: ${(quote.price / 100).toFixed(0)} ₽\n\nОткройте приложение «Рядом», чтобы принять заказ.`;
 
           try {
-            await sendMaxNotification(maxId, text, keyboard);
+            // Кнопки-callback не используем: входящих обновлений от MAX приложение не принимает.
+            await sendMaxNotification(maxId, text);
           } catch (err) {
             console.error("Ошибка отправки MAX-уведомления:", err);
           }

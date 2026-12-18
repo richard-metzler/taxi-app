@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { AppError, handleApiError } from "@/core/errors";
 import { db } from "@/db";
-import { drivers, tariffs, users, vehicles } from "@/db/schema";
+import { drivers, tariffs, userRoles, users, vehicles } from "@/db/schema";
 import { validateVehicle } from "@/core/vehicle";
-import { getCurrentUser, setUserRole } from "@/server/auth";
+import { getCurrentUser } from "@/server/auth";
 import { newId } from "@/server/ids";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -49,6 +49,18 @@ function detectMimeType(buffer: Buffer): string | null {
   return null;
 }
 
+/** Общая проверка размера и сигнатуры файла для JSON/base64 и multipart. */
+function ensureAllowedPhoto(buffer: Buffer): Buffer {
+  if (!buffer.length || buffer.length > MAX_PHOTO_BYTES) {
+    throw new AppError("invalid_photo", "Фотография слишком большая или повреждена", 400);
+  }
+  const mime = detectMimeType(buffer);
+  if (!mime || !(mime in ALLOWED_MIME_TYPES)) {
+    throw new AppError("invalid_photo", "Неподдерживаемый формат изображения. Используйте JPEG, PNG или WebP", 400);
+  }
+  return buffer;
+}
+
 /** data URL или чистый base64 → Buffer для вложения в письмо модератору. */
 function decodePhoto(value: unknown): Buffer | null {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -58,16 +70,7 @@ function decodePhoto(value: unknown): Buffer | null {
   if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
     throw new AppError("invalid_photo", "Не удалось прочитать фотографию", 400);
   }
-  const buffer = Buffer.from(base64, "base64");
-  if (!buffer.length || buffer.length > MAX_PHOTO_BYTES) {
-    throw new AppError("invalid_photo", "Фотография слишком большая или повреждена", 400);
-  }
-  // Валидация MIME-типа по магическим байтам
-  const mime = detectMimeType(buffer);
-  if (!mime || !(mime in ALLOWED_MIME_TYPES)) {
-    throw new AppError("invalid_photo", "Неподдерживаемый формат изображения. Используйте JPEG, PNG или WebP", 400);
-  }
-  return buffer;
+  return ensureAllowedPhoto(Buffer.from(base64, "base64"));
 }
 
 export async function POST(req: Request) {
@@ -92,9 +95,19 @@ export async function POST(req: Request) {
       const license = form.get("licensePhoto") ?? form.get("license");
       if (selfie instanceof File) selfieBuffer = Buffer.from(await selfie.arrayBuffer());
       if (license instanceof File) licenseBuffer = Buffer.from(await license.arrayBuffer());
+      if (selfieBuffer) selfieBuffer = ensureAllowedPhoto(selfieBuffer);
+      if (licenseBuffer) licenseBuffer = ensureAllowedPhoto(licenseBuffer);
     } else {
-      body = (await req.json()) as Record<string, unknown>;
-      if (!body || typeof body !== "object") throw new AppError("bad_request", "Некорректный запрос", 400);
+      let parsed: unknown;
+      try {
+        parsed = await req.json();
+      } catch {
+        throw new AppError("bad_request", "Некорректный запрос", 400);
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new AppError("bad_request", "Некорректный запрос", 400);
+      }
+      body = parsed as Record<string, unknown>;
       selfieBuffer = decodePhoto(body.selfieBase64);
       licenseBuffer = decodePhoto(body.licenseBase64);
     }
@@ -131,54 +144,60 @@ export async function POST(req: Request) {
     }
     if (!tariffId) throw new AppError("tariffs_not_configured", "Не настроены тарифы", 503);
 
-    await setUserRole(user.id, "driver");
-    user.role = "driver";
+    // Роль, профиль водителя и автомобиль сохраняем одной транзакцией: при сбое
+    // не остаётся пользователя-водителя без анкеты или автомобиля без владельца.
+    await db.transaction(async (tx) => {
+      const now = new Date();
+      await tx.update(users).set({ role: "driver", updatedAt: now }).where(eq(users.id, user.id));
+      await tx.insert(userRoles).values({ userId: user.id, role: "driver" }).onConflictDoNothing();
 
-    let [driver] = await db.select().from(drivers).where(eq(drivers.userId, user.id));
-    if (!driver) {
-      [driver] = await db
-        .insert(drivers)
-        .values({
+      let [driver] = await tx.select().from(drivers).where(eq(drivers.userId, user.id));
+      if (!driver) {
+        [driver] = await tx
+          .insert(drivers)
+          .values({
+            id: newId(),
+            userId: user.id,
+            name,
+            photoUrl: null,
+            isOnline: false,
+            isBusy: false,
+            isApproved: false,
+            isSimulated: false,
+            rating: 5,
+            createdAt: now,
+          })
+          .returning();
+      } else {
+        // Повторная подача анкеты снова уходит на модерацию.
+        await tx.update(drivers).set({ name, isApproved: false, isOnline: false }).where(eq(drivers.id, driver.id));
+      }
+
+      const [vehicle] = await tx.select().from(vehicles).where(eq(vehicles.driverId, driver.id));
+      if (!vehicle) {
+        await tx.insert(vehicles).values({
           id: newId(),
-          userId: user.id,
-          name,
-          photoUrl: null,
-          isOnline: false,
-          isBusy: false,
-          isApproved: false,
-          isSimulated: false,
-          rating: 5,
-          createdAt: new Date(),
-        })
-        .returning();
-    } else {
-      // Повторная подача анкеты снова уходит на модерацию.
-      await db.update(drivers).set({ name, isApproved: false }).where(eq(drivers.id, driver.id));
-    }
-
-    let [vehicle] = await db.select().from(vehicles).where(eq(vehicles.driverId, driver.id));
-    if (!vehicle) {
-      await db.insert(vehicles).values({
-        id: newId(),
-        driverId: driver.id,
-        brand: vehicleData.brand,
-        model: vehicleData.model,
-        color: vehicleData.color,
-        plate: vehicleData.plate,
-        tariffId,
-      });
-    } else {
-      await db
-        .update(vehicles)
-        .set({
+          driverId: driver.id,
           brand: vehicleData.brand,
           model: vehicleData.model,
           color: vehicleData.color,
           plate: vehicleData.plate,
           tariffId,
-        })
-        .where(eq(vehicles.id, vehicle.id));
-    }
+        });
+      } else {
+        await tx
+          .update(vehicles)
+          .set({
+            brand: vehicleData.brand,
+            model: vehicleData.model,
+            color: vehicleData.color,
+            plate: vehicleData.plate,
+            tariffId,
+          })
+          .where(eq(vehicles.id, vehicle.id));
+      }
+    });
+    user.role = "driver";
 
     // Отправляем email в фоне, не блокируя ответ клиенту.
     const sendEmailAsync = async () => {
@@ -196,7 +215,7 @@ export async function POST(req: Request) {
         });
         // Санитизация пользовательских данных для предотвращения email header injection
         const sanitize = (s: string) => s.replace(/[\r\n]/g, " ").slice(0, 200);
-        const phone = typeof body.phone === "string" && body.phone.trim() ? body.phone.trim() : user.phone;
+        const phone = user.phone;
         const safeName = sanitize(name);
         const safePhone = sanitize(phone);
         const safeBrand = sanitize(vehicleData.brand);

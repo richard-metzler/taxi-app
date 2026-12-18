@@ -16,8 +16,8 @@ export function TuberHeader({
 }) {
   return (
     <header className="relative z-10 flex items-center justify-between px-6 pt-11 text-white">
-      <button type="button" onClick={onBack} className="flex items-center gap-1 text-[15px] font-medium text-white/90">
-        <span className="text-xl leading-none">‹</span> Back
+      <button type="button" onClick={onBack} disabled={!onBack} className="flex items-center gap-1 text-[15px] font-medium text-white/90 disabled:invisible">
+        <span className="text-xl leading-none">‹</span> Назад
       </button>
       <span className="absolute left-1/2 -translate-x-1/2 text-[26px] font-black tracking-tight">{brand}</span>
       <button type="button" aria-label="Профиль" onClick={onProfile} className="flex h-9 w-9 items-center justify-center text-white/90">

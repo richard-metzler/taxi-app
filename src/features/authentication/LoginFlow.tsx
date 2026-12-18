@@ -4,11 +4,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api";
 import { useSession } from "@/shared/session";
-import { clearStoredRole, type AppRole } from "@/shared/role";
+import { clearStoredRole, homePathForRole, isAppRole, type AppRole } from "@/shared/role";
 import { disableMaxAutoLogin } from "@/shared/max-login";
 import { normalizePhone } from "@/core/phone";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordPolicyError } from "@/core/password-policy";
-import { DRIVER_CLASSES, validateVehicle, type DriverClassId } from "@/core/vehicle";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { Button, ErrorBanner } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
@@ -121,11 +120,6 @@ export function LoginFlow({ role, notice }: Props) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [brand, setBrand] = useState("");
-  const [model, setModel] = useState("");
-  const [color, setColor] = useState("");
-  const [plate, setPlate] = useState("");
-  const [tariffId, setTariffId] = useState<DriverClassId>("econom");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const registering = mode === "register";
@@ -161,7 +155,6 @@ export function LoginFlow({ role, notice }: Props) {
       setError("Введите пароль");
       return;
     }
-    let vehicle;
     if (registering) {
       if (!name.trim()) {
         setError("Укажите имя");
@@ -176,20 +169,12 @@ export function LoginFlow({ role, notice }: Props) {
         setError("Пароли не совпадают");
         return;
       }
-      if (isDriver) {
-        const checked = validateVehicle({ brand, model, color, plate, tariffId });
-        if (!checked.ok) {
-          setError(checked.error);
-          return;
-        }
-        vehicle = checked.value;
-      }
     }
 
     setBusy(true);
     try {
       if (registering) {
-        await api.auth.register({ phone: normalized, name: name.trim(), password, role, vehicle });
+        await api.auth.register({ phone: normalized, name: name.trim(), password, role });
       } else {
         await api.auth.login({ phone: normalized, password, role });
       }
@@ -202,6 +187,9 @@ export function LoginFlow({ role, notice }: Props) {
         return;
       }
       completeSignIn(user);
+      // После входа сразу открываем раздел роли. Водитель без автомобиля попадёт
+      // в анкету DriverSetup, где укажет автомобиль и приложит документы.
+      router.replace(homePathForRole(isAppRole(user.role) ? user.role : role));
     } catch (cause) {
       setPassword("");
       setConfirmation("");
@@ -221,7 +209,7 @@ export function LoginFlow({ role, notice }: Props) {
     ? isDriver ? "Регистрация водителя" : "Создайте аккаунт"
     : isDriver ? "Вход для водителей" : "С возвращением!";
   const hint = registering
-    ? isDriver ? "Укажите имя, телефон, пароль и данные автомобиля." : "Укажите имя, номер телефона и пароль."
+    ? isDriver ? "Укажите имя, телефон и пароль. Автомобиль и документы добавите в анкете после входа." : "Укажите имя, номер телефона и пароль."
     : "Войдите по номеру телефона и паролю.";
 
   return (
@@ -339,43 +327,6 @@ export function LoginFlow({ role, notice }: Props) {
                     />
                     {confirmation && password !== confirmation ? <p className="text-xs text-[#FF8A8A]" role="status">Пароли не совпадают</p> : null}
                   </>
-                ) : null}
-
-                {registering && isDriver ? (
-                  <fieldset className="flex flex-col gap-4 border-0 p-0" aria-label="Автомобиль">
-                    <legend className="mb-1 text-sm font-bold text-white">Ваш автомобиль</legend>
-                    <div className="grid grid-cols-2 gap-3">
-                      <TextField id="vehicle-brand" label="Марка" value={brand} onChange={setBrand} placeholder="Lada" maxLength={40} disabled={busy} />
-                      <TextField id="vehicle-model" label="Модель" value={model} onChange={setModel} placeholder="Vesta" maxLength={40} disabled={busy} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <TextField id="vehicle-color" label="Цвет" value={color} onChange={setColor} placeholder="Белый" maxLength={30} disabled={busy} />
-                      <TextField id="vehicle-plate" label="Госномер" value={plate} onChange={setPlate} placeholder="А123ВС70" maxLength={12} disabled={busy} />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <span className="text-sm font-semibold text-white/85" id="vehicle-class-label">Класс автомобиля</span>
-                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="vehicle-class-label">
-                        {DRIVER_CLASSES.map((item) => (
-                          <button
-                            key={item.id}
-                            id={`vehicle-class-${item.id}`}
-                            type="button"
-                            role="radio"
-                            aria-checked={tariffId === item.id}
-                            disabled={busy}
-                            onClick={() => setTariffId(item.id)}
-                            className={`min-h-11 rounded-xl border px-2 py-2 text-sm font-bold transition-colors disabled:opacity-50 ${
-                              tariffId === item.id
-                                ? "border-[#FFC400] bg-[#FFC400] text-[#07071A]"
-                                : "border-white/20 bg-white/10 text-white"
-                            }`}
-                          >
-                            {item.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </fieldset>
                 ) : null}
 
                 {error ? (

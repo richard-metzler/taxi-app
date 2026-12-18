@@ -11,7 +11,6 @@ export async function POST(req: Request) {
       name: body.name,
       password: body.password,
       role: body.role,
-      vehicle: body.vehicle,
     });
     await recordAuthDiagnostic("register_ok", result.user.id);
     return authResponse(req, result, 201);

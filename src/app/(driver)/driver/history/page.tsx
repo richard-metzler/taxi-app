@@ -6,6 +6,7 @@ import { api, ApiError } from "@/shared/api";
 import { useRequireAuth } from "@/shared/session";
 import { driverStatusText, type DriverTripView } from "@/shared/driver-types";
 import { formatMoney } from "@/shared/types";
+import { completedIncome } from "@/core/driver-income";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { BottomNav, DRIVER_NAV, ErrorBanner, Spinner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
@@ -78,7 +79,7 @@ export default function DriverHistoryPage() {
   }
 
   const filtered = (items ?? []).filter((trip) => inPeriod(trip.createdAt, period));
-  const income = filtered.reduce((sum, trip) => sum + trip.price, 0);
+  const income = completedIncome(filtered);
 
   return (
     <main className="relative flex min-h-dvh w-full flex-col bg-[#07071A] text-white">
@@ -161,7 +162,9 @@ export default function DriverHistoryPage() {
               </div>
 
               <div className="shrink-0 text-right">
-                <div className="text-2xl font-bold tracking-tight text-[#FFC400]">{formatMoney(trip.price)}</div>
+                <div className="text-2xl font-bold tracking-tight text-[#FFC400]">
+                  {trip.status === "completed" ? formatMoney(trip.price) : "—"}
+                </div>
               </div>
             </div>
 

@@ -5,6 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Client } from "pg";
 
 const BASE = process.env.E2E_BASE_URL?.replace(/\/+$/, "");
 const skip = BASE ? false : "E2E_BASE_URL не задан — интеграционные тесты пропущены";
@@ -286,7 +287,7 @@ test("rpc: чужой заказ недоступен и через тело з�
 
 /* ---------- Зоны обслуживания ---------- */
 
-test("зоны: тарифы есть в разных городах, «Бизнес» — только в крупных", { skip }, async () => {
+test("зоны: в стартовой зоне Томска доступны все три тарифа", { skip }, async () => {
   const token = await login();
   const estimate = (pickup: { latitude: number; longitude: number }, destination: { latitude: number; longitude: number }) =>
     call("/api/fare/estimate", {
@@ -295,18 +296,11 @@ test("зоны: тарифы есть в разных городах, «Бизн
       body: { pickup: { address: "Подача", ...pickup }, destination: { address: "Назначение", ...destination } },
     });
 
-  const moscow = await estimate({ latitude: 55.7539, longitude: 37.6208 }, { latitude: 55.7299, longitude: 37.6031 });
-  assert.equal(moscow.status, 200, JSON.stringify(moscow.data));
-  assert.equal(moscow.data.zone.name, "Москва");
-  assert.deepEqual(moscow.data.tariffs.map((t: { id: string }) => t.id), ["econom", "comfort", "business"]);
-
-  const krasnoyarsk = await estimate({ latitude: 56.0106, longitude: 92.8526 }, { latitude: 56.0334, longitude: 92.9101 });
-  assert.equal(krasnoyarsk.status, 200);
-  assert.equal(krasnoyarsk.data.zone.name, "Красноярск");
-
-  const barnaul = await estimate({ latitude: 53.3481, longitude: 83.7798 }, { latitude: 53.3606, longitude: 83.7636 });
-  assert.equal(barnaul.status, 200);
-  assert.deepEqual(barnaul.data.tariffs.map((t: { id: string }) => t.id), ["econom", "comfort"], "в Барнауле без «Бизнеса»");
+  const tomsk = await estimate({ latitude: 56.4886, longitude: 84.9521 }, { latitude: 56.461, longitude: 84.968 });
+  assert.equal(tomsk.status, 200, JSON.stringify(tomsk.data));
+  assert.equal(tomsk.data.zone.id, "tomsk");
+  assert.equal(tomsk.data.zone.suburban, false);
+  assert.deepEqual(tomsk.data.tariffs.map((t: { id: string }) => t.id), ["econom", "comfort", "business"]);
 });
 
 test("зоны: вне города — понятная причина, межгород — отдельная ошибка", { skip }, async () => {
@@ -410,35 +404,92 @@ test("старые SMS-маршруты удалены, пароль обяза�
 
 const VEHICLE = { brand: "Lada", model: "Vesta", color: "Белый", plate: "А123ВС70", tariffId: "econom" };
 const NEAR_PICKUP = { latitude: 56.4895, longitude: 84.9535 };
+const DRIVER_PHOTO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
 
-async function registerDriver(phone = randomPhone(), vehicle: unknown = VEHICLE) {
-  return call("/api/auth/register", { method: "POST", body: { ...registrationBody(phone), name: "Водитель", role: "driver", vehicle } });
+/** Парольная регистрация создаёт роль водителя и пустой профиль для анкеты. */
+async function registerDriver(phone = randomPhone()) {
+  return call("/api/auth/register", { method: "POST", body: { ...registrationBody(phone), name: "Водитель", role: "driver" } });
 }
 
-async function driverToken(phone = randomPhone()): Promise<string> {
+async function submitDriverApplication(token: string, vehicle = VEHICLE) {
+  return call("/api/driver/register", {
+    method: "POST",
+    token,
+    body: {
+      name: "Водитель",
+      vehicle: {
+        brand: vehicle.brand,
+        model: vehicle.model,
+        color: vehicle.color,
+        plate: vehicle.plate,
+        class: vehicle.tariffId,
+      },
+      selfieBase64: DRIVER_PHOTO,
+      licenseBase64: DRIVER_PHOTO,
+    },
+  });
+}
+
+/** Модерация пока ручная: для интеграционного сценария одобряем анкету в БД. */
+async function approveDriver(userId: string): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("Для одобрения тестового водителя задайте DATABASE_URL");
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query("update drivers set is_approved = true where user_id = $1 returning id", [userId]);
+    assert.ok(result.rowCount, "профиль водителя не найден в БД");
+  } finally {
+    await client.end();
+  }
+}
+
+async function driverToken(phone = randomPhone(), vehicle = VEHICLE): Promise<string> {
   const res = await registerDriver(phone);
   assert.equal(res.status, 201, JSON.stringify(res.data));
+  const submitted = await submitDriverApplication(res.data.token, vehicle);
+  assert.equal(submitted.status, 200, JSON.stringify(submitted.data));
+  await approveDriver(res.data.user.id);
   return res.data.token as string;
 }
 
-test("роли: регистрация водителя проверяет автомобиль и создаёт роль driver", { skip }, async () => {
-  const bad = await registerDriver(randomPhone(), { ...VEHICLE, plate: "XYZ" });
-  assert.equal(bad.status, 422);
-  assert.match(bad.data.error.message, /госномер/i);
-  assert.equal((await registerDriver(randomPhone(), null)).status, 422);
-  assert.equal((await registerDriver(randomPhone(), { ...VEHICLE, tariffId: "vip" })).status, 422);
-
+test("роли: парольная регистрация создаёт водителя, анкета проверяет автомобиль и документы", { skip }, async () => {
   const phone = randomPhone();
-  const ok = await registerDriver(phone, { ...VEHICLE, plate: "a123bc70" });
+  const ok = await registerDriver(phone);
   assert.equal(ok.status, 201);
   assert.equal(ok.data.user.role, "driver");
 
   const state = await call("/api/driver", { token: ok.data.token });
   assert.equal(state.status, 200);
-  assert.equal(state.data.driver.vehicle.plate, "А123ВС70");
-  assert.equal(state.data.driver.vehicle.tariffName, "Эконом");
+  assert.equal(state.data.driver.vehicle, null, "автомобиль заполняется в анкете после входа");
+  assert.equal(state.data.driver.isApproved, false);
   assert.equal(state.data.driver.isOnline, false);
   assert.equal(state.data.currentOrder, null);
+
+  const bad = await submitDriverApplication(ok.data.token, { ...VEHICLE, plate: "XYZ" });
+  assert.equal(bad.status, 422);
+  assert.match(bad.data.error.message, /госномер/i);
+  assert.equal((await submitDriverApplication(ok.data.token, { ...VEHICLE, tariffId: "vip" })).status, 422);
+  assert.equal(
+    (await call("/api/driver/register", {
+      method: "POST",
+      token: ok.data.token,
+      body: { name: "Водитель", vehicle: { ...VEHICLE, class: "econom" } },
+    })).status,
+    422,
+    "без селфи и прав анкета не принимается",
+  );
+
+  // Неверная анкета не должна менять роль или создавать автомобиль.
+  assert.equal((await call("/api/driver", { token: ok.data.token })).data.driver.vehicle, null);
+
+  const submitted = await submitDriverApplication(ok.data.token, { ...VEHICLE, plate: "a123bc70" });
+  assert.equal(submitted.status, 200, JSON.stringify(submitted.data));
+  const updated = await call("/api/driver", { token: ok.data.token });
+  assert.equal(updated.data.driver.vehicle.plate, "А123ВС70");
+  assert.equal(updated.data.driver.vehicle.tariffName, "Эконом");
+  assert.equal(updated.data.driver.isApproved, false);
 });
 
 test("роли: смена роли записывается в БД, чужие разделы закрыты сервером", { skip }, async () => {
@@ -564,7 +615,7 @@ test("водитель: отказ возвращает заказ в поиск
   const passenger = await login();
   const driver = await driverToken();
   const comfortPhone = randomPhone();
-  const comfort = (await registerDriver(comfortPhone, { ...VEHICLE, plate: "М789ОР70", tariffId: "comfort" })).data.token as string;
+  const comfort = await driverToken(comfortPhone, { ...VEHICLE, plate: "М789ОР70", tariffId: "comfort" });
   const far = await driverToken();
   try {
     await call("/api/driver/status", { method: "POST", token: driver, body: { online: true, ...NEAR_PICKUP } });
@@ -591,9 +642,9 @@ test("водитель: отказ возвращает заказ в поиск
     const back = await call(`/api/orders/${orderId}`, { token: passenger });
     assert.equal(back.data.order.status, "searching");
     assert.equal(back.data.order.driver, null);
-    assert.equal(await has(driver), true, "после отказа заказ снова доступен");
+    assert.equal(await has(driver), false, "после отказа заказ больше не предлагается этому водителю");
 
-    // Пассажир отменяет заказ — водитель освобождается
+    // Повторное принятие по прямому запросу возможно, а отмена пассажиром освобождает водителя.
     assert.equal((await call(`/api/driver/orders/${orderId}/accept`, { method: "POST", token: driver })).status, 200);
     assert.equal((await call(`/api/orders/${orderId}/cancel`, { method: "POST", token: passenger })).status, 200);
     assert.equal((await call("/api/driver", { token: driver })).data.currentOrder, null);
@@ -609,10 +660,24 @@ test("rpc: интерфейс водителя доступен через те�
   const phone = randomPhone();
   const registered = await rpc("/api/auth/register", {
     method: "POST",
-    body: { ...registrationBody(phone), name: "Водитель", role: "driver", vehicle: VEHICLE },
+    body: { ...registrationBody(phone), name: "Водитель", role: "driver" },
   });
   assert.equal(registered.status, 201);
   const session = registered.data.token as string;
+  const emptyState = await rpc("/api/driver", { session });
+  assert.equal(emptyState.status, 200);
+  assert.equal(emptyState.data.driver.vehicle, null);
+  const submitted = await rpc("/api/driver/register", {
+    method: "POST",
+    session,
+    body: {
+      name: "Водитель",
+      vehicle: { brand: VEHICLE.brand, model: VEHICLE.model, color: VEHICLE.color, plate: VEHICLE.plate, class: VEHICLE.tariffId },
+      selfieBase64: DRIVER_PHOTO,
+      licenseBase64: DRIVER_PHOTO,
+    },
+  });
+  assert.equal(submitted.status, 200, JSON.stringify(submitted.data));
   const state = await rpc("/api/driver", { session });
   assert.equal(state.status, 200);
   assert.equal(state.data.driver.vehicle.brand, "Lada");

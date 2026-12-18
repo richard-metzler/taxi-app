@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { LatLng } from "@/core/geo";
 import { getMapProviderConfig, type MapProviderId } from "@/core/map-provider";
+import { computeMapInsets, offsetCenterForPoint, type MapInsets } from "./map-camera";
 
 export type RideMapProps = {
   center: LatLng;
@@ -23,8 +24,16 @@ export type RideMapProps = {
   fitKey?: string;
   /** Ключ размера открытой области карты (например, после сворачивания панели). */
   layoutKey?: string | boolean;
-  /** Высота перекрывающей карту панели в px — маршрут центрируется в свободной области выше неё. */
-  focusPaddingBottom?: number;
+  /**
+   * Ссылка на нижнюю панель заказа. Её фактическое пересечение с картой
+   * (с учётом клавиатуры/visualViewport) задаёт нижний inset камеры.
+   */
+  panelRef?: { readonly current: HTMLElement | null };
+  /**
+   * Точка, которую нужно держать в центре видимой области над панелью
+   * (маркер пассажира на экране заказа). Зум при этом сохраняется.
+   */
+  focusPoint?: LatLng | null;
   /**
    * Свёрнуто ли нижнее окно заказа. Развёрнутое окно уменьшает карту, чтобы целиком
    * поместился маршрут; свёрнутое — увеличивает (зум выше на уровень).
@@ -70,13 +79,12 @@ function applyHeading(marker: L.Marker | null, heading = 0) {
 }
 
 /**
- * Карта поездки. Подложка всегда тёмная (CARTO Dark Matter, провайдер `dark`),
- * поэтому не зависит от навигатора в профиле — тот используется только для ссылок в DriverPanels.
- * Обновляются только изменившиеся слои.
+ * Карта поездки. Подложка выбирается навигатором из профиля (`provider`),
+ * а тёмный вид получается CSS-фильтром `.dark-map`. Обновляются только изменившиеся слои.
  */
 export default function RideMap(props: RideMapProps) {
-  // Тайлы берём у выбранного провайдера (по умолчанию Яндекс, как до смены темы),
-  // а тёмный вид получаем CSS-фильтром — так карта не зависит от доступности стороннего CDN.
+  // Тайлы берём у выбранного в профиле провайдера (по умолчанию Яндекс),
+  // а тёмный вид получаем CSS-фильтром.
   return <RideMapCanvas {...props} provider={props.provider ?? "yandex"} />;
 }
 
@@ -91,13 +99,28 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   const routeRef = useRef<L.Polyline | null>(null);
   const driverRouteRef = useRef<L.Polyline | null>(null);
   const callbacksRef = useRef({ onPickupDragEnd: props.onPickupDragEnd, onMapClick: props.onMapClick });
-  // Последняя подгонка зума и таймер отложенного пересчёта: высота панели при
-  // сворачивании приходит порциями от ResizeObserver, карта ждёт итоговый размер.
-  const lastFitRef = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
+  // Последнее применённое положение камеры: не запускаем повторную анимацию,
+  // если цель подгонки/центрирования не изменилась.
+  const lastCameraRef = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
   const fitTimerRef = useRef<number | null>(null);
-  // Какой nonce внешней команды центрирования уже обработан — иначе сворачивание
-  // окна повторно запускало бы flyToBounds и перебивало автозум.
+  const focusTimerRef = useRef<number | null>(null);
+  const flyTimerRef = useRef<number | null>(null);
+  // Фактические inset'ы карты: панель заказа + visualViewport (клавиатура).
+  const [insets, setInsets] = useState<MapInsets>({ top: 0, bottom: 0 });
+  // Пользователь сам двигал/масштабировал карту — не возвращаем камеру на layout-изменения.
+  const manualRef = useRef(false);
+  // Флаг программного движения камеры: его события не считаем жестом пользователя.
+  const programmaticRef = useRef(false);
+  // Какие данные уже подгонялись: смена только высоты панели не должна сбрасывать manualRef.
+  const lastFitDataKeyRef = useRef<string | null>(null);
+  const lastFocusPointKeyRef = useRef<string | null>(null);
+  // Явная команда центрирования (кнопка «моё местоположение», первая геолокация).
   const flyToHandledRef = useRef<number | null>(null);
+  const flyToIntentRef = useRef<{
+    nonce: number;
+    dataKey: string;
+    appliedInsetsKey: string | null;
+  } | null>(null);
 
   // Актуальные колбэки для обработчиков Leaflet храним в ref, но обновляем его
   // вне рендера — во избежание чтения/записи ref во время рендера.
@@ -106,6 +129,40 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   }, [props.onPickupDragEnd, props.onMapClick]);
 
   const providerConfig = getMapProviderConfig(props.provider);
+
+  const focusLat = props.focusPoint?.latitude ?? null;
+  const focusLng = props.focusPoint?.longitude ?? null;
+  const focusPointKey = focusLat !== null && focusLng !== null ? `${focusLat},${focusLng}` : null;
+
+  // Ключ геометрии для автоподгонки: отличает новую подгонку от изменения высоты панели.
+  // Живые позиции (driver/userLocation) сюда не входят — они не должны сбрасывать
+  // ручное управление картой и перебивать явное центрирование.
+  const fitDataKey = useMemo(() => {
+    const route = props.route;
+    const routeEdge =
+      route && route.length > 0
+        ? [route.length, route[0], route[route.length - 1]]
+        : null;
+    return JSON.stringify([
+      props.fitKey ?? "",
+      routeEdge,
+      props.pickup ? [props.pickup.latitude, props.pickup.longitude] : null,
+      props.destination ? [props.destination.latitude, props.destination.longitude] : null,
+    ]);
+  }, [props.fitKey, props.route, props.pickup, props.destination]);
+
+  const runProgrammatic = useCallback((action: () => void) => {
+    programmaticRef.current = true;
+    try {
+      action();
+    } finally {
+      // Стартовые события Leaflet (movestart/zoomstart) летят синхронно внутри flyTo;
+      // отпускаем флаг на следующем тике, чтобы не перехватывать уже жест пользователя.
+      window.setTimeout(() => {
+        programmaticRef.current = false;
+      }, 0);
+    }
+  }, []);
 
   // Инициализация карты с проекцией и тайлами выбранного провайдера
   useEffect(() => {
@@ -127,12 +184,38 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     map.on("click", (e: L.LeafletMouseEvent) => {
       callbacksRef.current.onMapClick?.({ latitude: e.latlng.lat, longitude: e.latlng.lng });
     });
+    // Пользователь двигает/масштабирует карту (drag, wheel, pinch, клавиатура).
+    // События старта наших программных анимаций игнорируем через programmaticRef.
+    const handleManualMove = () => {
+      if (programmaticRef.current) return;
+      manualRef.current = true;
+      flyToIntentRef.current = null;
+      lastCameraRef.current = null;
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+      if (flyTimerRef.current !== null) {
+        window.clearTimeout(flyTimerRef.current);
+        flyTimerRef.current = null;
+      }
+    };
+    map.on("dragstart", handleManualMove);
+    map.on("zoomstart", handleManualMove);
+    map.on("movestart", handleManualMove);
     mapRef.current = map;
     const initTimer = setTimeout(() => {
       if (mapRef.current === map) map.invalidateSize();
     }, 50);
     return () => {
       clearTimeout(initTimer);
+      map.off("dragstart", handleManualMove);
+      map.off("zoomstart", handleManualMove);
+      map.off("movestart", handleManualMove);
       map.remove();
       mapRef.current = null;
       pickupRef.current = null;
@@ -244,17 +327,106 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     }
   }, [props.route]);
 
+  // Фактические inset'ы карты: измеряем пересечение карты с панелью заказа и
+  // visualViewport (клавиатура, поворот, safe area). Пересчитываем при любом
+  // изменении геометрии, не полагаясь на магические константы высоты панели.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let frame: number | null = null;
+    const measure = () => {
+      const rect = container.getBoundingClientRect();
+      const panelEl = props.panelRef?.current ?? null;
+      let panelRect: { top: number; bottom: number } | null = null;
+      if (panelEl && panelEl.getClientRects().length > 0) {
+        const pr = panelEl.getBoundingClientRect();
+        if (pr.width > 0 && pr.height > 0) {
+          panelRect = { top: pr.top, bottom: pr.bottom };
+        }
+      }
+      const vv = window.visualViewport;
+      const viewport = vv ? { offsetTop: vv.offsetTop, height: vv.height } : null;
+      const next = computeMapInsets({ top: rect.top, bottom: rect.bottom }, panelRect, viewport);
+      setInsets((prev) =>
+        Math.abs(prev.top - next.top) < 0.5 && Math.abs(prev.bottom - next.bottom) < 0.5
+          ? prev
+          : next,
+      );
+      const map = mapRef.current;
+      if (map) {
+        const size = map.getSize();
+        if (Math.abs(size.x - rect.width) > 0.5 || Math.abs(size.y - rect.height) > 0.5) {
+          runProgrammatic(() => map.invalidateSize({ animate: false, pan: false }));
+        }
+      }
+    };
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        measure();
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    observer?.observe(container);
+    const panelEl = props.panelRef?.current ?? null;
+    if (panelEl) observer?.observe(panelEl);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
+    window.addEventListener("scroll", schedule, { passive: true });
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      window.removeEventListener("scroll", schedule);
+      vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
+    };
+  }, [props.panelRef, runProgrammatic]);
+
   // Подгонка границ и зума (автозум): маршрут и точки вписываются в свободную область
   // карты между шапкой и нижним окном заказа. Развёрнутое окно оставляет узкую полосу —
   // карта «уменьшается», чтобы маршрут был виден целиком; свёрнутое окно освобождает
   // больше места — карта плавно увеличивается.
   useEffect(() => {
-    if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
+    if (fitTimerRef.current !== null) {
+      window.clearTimeout(fitTimerRef.current);
+      fitTimerRef.current = null;
+    }
+    // На экране заказа камерой управляет focusPoint (маркер пассажира над панелью),
+    // автоподгонка маршрута там не должна перебивать это центрирование.
+    if (focusPointKey) {
+      lastFitDataKeyRef.current = null;
+      return;
+    }
+    const dataChanged = lastFitDataKeyRef.current !== fitDataKey;
+    if (dataChanged) {
+      lastFitDataKeyRef.current = fitDataKey;
+      manualRef.current = false;
+      lastCameraRef.current = null;
+      flyToIntentRef.current = null;
+    } else if (manualRef.current) {
+      // Пользователь сам сдвинул карту: изменение высоты панели/инсетов не возвращает камеру.
+      return;
+    }
+    // Действующая явная команда центрирования (геолокация/кнопка) приоритетнее автозума.
+    const intent = flyToIntentRef.current;
+    if (intent && intent.dataKey === fitDataKey) return;
+
     // Высота окна при сворачивании приходит порциями от ResizeObserver — дожидаемся
     // итогового размера, чтобы не дёргать карту промежуточными подгонками.
     fitTimerRef.current = window.setTimeout(() => {
+      fitTimerRef.current = null;
       const map = mapRef.current;
       if (!map) return;
+      if (manualRef.current) return;
+      const currentIntent = flyToIntentRef.current;
+      if (currentIntent && currentIntent.dataKey === fitDataKey) return;
       const size = map.getSize();
       if (size.x < 40 || size.y < 40) return;
       const pts: L.LatLngExpression[] = [];
@@ -265,10 +437,9 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       if (props.destination) pts.push([props.destination.latitude, props.destination.longitude]);
       if (props.driver) pts.push([props.driver.latitude, props.driver.longitude]);
       const collapsed = props.collapsed ?? false;
-      const pad = props.focusPaddingBottom ?? 0;
 
       const applyFit = (center: L.LatLng, targetZoom: number) => {
-        const last = lastFitRef.current;
+        const last = lastCameraRef.current;
         if (
           last &&
           last.zoom === targetZoom &&
@@ -277,9 +448,11 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
         ) {
           return;
         }
-        lastFitRef.current = { lat: center.lat, lng: center.lng, zoom: targetZoom };
+        lastCameraRef.current = { lat: center.lat, lng: center.lng, zoom: targetZoom };
         // Плавный автозум при появлении маршрута и при сворачивании/разворачивании окна.
-        map.flyTo([center.lat, center.lng], targetZoom, { duration: 0.45, easeLinearity: 0.25 });
+        runProgrammatic(() => {
+          map.flyTo([center.lat, center.lng], targetZoom, { duration: 0.45, easeLinearity: 0.25 });
+        });
       };
 
       // До ввода адресов центрируемся на местоположении пользователя — иначе
@@ -293,13 +466,23 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
         return;
       }
 
+      // Одна точка (например, маркер пассажира/пользователя): ставим её точно в центр
+      // видимой области над панелью на том же зуме, сохраняя анимацию автозума.
+      if (pts.length === 1) {
+        const targetZoom = collapsed ? 16 : 15;
+        const pointPx = map.project(L.latLng(pts[0]), targetZoom);
+        const centerPx = offsetCenterForPoint({ x: pointPx.x, y: pointPx.y }, insets);
+        applyFit(map.unproject([centerPx.x, centerPx.y], targetZoom), targetZoom);
+        return;
+      }
+
       const bounds = L.latLngBounds(pts);
-      const topInset = 130; // шапка + плашки над картой
+      const topInset = insets.top + 130; // шапка + плашки над картой
       const horizontal = 36;
       // Окно не должно съедать карту целиком: под маршрут всегда остаётся полоса,
       // иначе на узких экранах подгонка зума просто не запускалась.
       const minVisibleH = 110;
-      const bottomInset = Math.min(pad + 40, Math.max(40, size.y - topInset - minVisibleH));
+      const bottomInset = Math.min(insets.bottom, Math.max(0, size.y - topInset - minVisibleH));
       const visibleW = Math.max(80, size.x - horizontal * 2);
       const visibleH = Math.max(60, size.y - topInset - bottomInset);
 
@@ -308,48 +491,166 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       // при этом остаётся в кадре.
       const maxZoom = collapsed ? 17 : 16;
       let targetZoom = collapsed ? 16 : 15;
-      if (pts.length >= 2) {
-        const zoom = map.getBoundsZoom(bounds, false, L.point(0, 0));
-        const sw = map.project(bounds.getSouthWest(), zoom);
-        const ne = map.project(bounds.getNorthEast(), zoom);
-        const spanX = Math.max(1, Math.abs(ne.x - sw.x));
-        const spanY = Math.max(1, Math.abs(ne.y - sw.y));
-        const fitZoom = Math.min(
-          zoom,
-          zoom + Math.log2(visibleW / spanX),
-          zoom + Math.log2(visibleH / spanY),
-          maxZoom,
-        );
-        targetZoom = Math.max(0, fitZoom);
-      }
+      const zoom = map.getBoundsZoom(bounds, false, L.point(0, 0));
+      const sw = map.project(bounds.getSouthWest(), zoom);
+      const ne = map.project(bounds.getNorthEast(), zoom);
+      const spanX = Math.max(1, Math.abs(ne.x - sw.x));
+      const spanY = Math.max(1, Math.abs(ne.y - sw.y));
+      const fitZoom = Math.min(
+        zoom,
+        zoom + Math.log2(visibleW / spanX),
+        zoom + Math.log2(visibleH / spanY),
+        maxZoom,
+      );
+      targetZoom = Math.max(0, fitZoom);
 
       // Центр bounds смещаем вверх от панели, чтобы маршрут оказался в свободной области.
       const centerPx = map.project(bounds.getCenter(), targetZoom);
-      const shiftY = (topInset + visibleH / 2) - size.y / 2;
-      applyFit(map.unproject([centerPx.x, centerPx.y - shiftY], targetZoom), targetZoom);
+      const shifted = offsetCenterForPoint(
+        { x: centerPx.x, y: centerPx.y },
+        { top: topInset, bottom: bottomInset },
+      );
+      applyFit(map.unproject([shifted.x, shifted.y], targetZoom), targetZoom);
     }, 120);
     return () => {
-      if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
     };
-  }, [props.fitKey, props.focusPaddingBottom, props.collapsed, props.route, props.pickup, props.destination, props.driver, props.userLocation]);
+  }, [
+    fitDataKey,
+    focusPointKey,
+    insets,
+    props.collapsed,
+    props.route,
+    props.pickup,
+    props.destination,
+    props.driver,
+    props.userLocation,
+    runProgrammatic,
+  ]);
 
-  // Внешняя команда центрирования — тоже в видимую область выше панели.
+  // Центрирование одной точки (маркер пассажира на экране заказа) в видимой области
+  // над панелью. Зум сохраняется; при ручном сдвиге карты layout-изменения не трогают камеру.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !props.flyTo) return;
-    if (flyToHandledRef.current === props.flyTo.nonce) return;
-    flyToHandledRef.current = props.flyTo.nonce;
-    // Когда есть маршрут, центрированием управляет эффект подгонки зума.
-    if (props.route && props.route.length > 1) return;
-    const p: L.LatLngExpression = [props.flyTo.point.latitude, props.flyTo.point.longitude];
-    const bottom = (props.focusPaddingBottom ?? 0) + 24;
-    map.flyToBounds(L.latLngBounds([p, p]), {
-      paddingTopLeft: [24, 24],
-      paddingBottomRight: [24, bottom],
-      maxZoom: 16,
-      duration: 0.6,
-    });
-  }, [props.flyTo, props.focusPaddingBottom, props.route]);
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+    if (focusLat === null || focusLng === null) {
+      lastFocusPointKeyRef.current = null;
+      return;
+    }
+    const changed = lastFocusPointKeyRef.current !== focusPointKey;
+    if (changed) {
+      lastFocusPointKeyRef.current = focusPointKey;
+      manualRef.current = false;
+      lastCameraRef.current = null;
+      flyToIntentRef.current = null;
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
+    } else if (manualRef.current) {
+      return;
+    }
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
+      const map = mapRef.current;
+      if (!map) return;
+      if (manualRef.current) return;
+      const size = map.getSize();
+      if (size.x < 40 || size.y < 40) return;
+      const zoom = map.getZoom();
+      const pointPx = map.project([focusLat, focusLng], zoom);
+      const centerPx = offsetCenterForPoint({ x: pointPx.x, y: pointPx.y }, insets);
+      const center = map.unproject([centerPx.x, centerPx.y], zoom);
+      const last = lastCameraRef.current;
+      if (
+        last &&
+        last.zoom === zoom &&
+        Math.abs(last.lat - center.lat) < 1e-7 &&
+        Math.abs(last.lng - center.lng) < 1e-7
+      ) {
+        return;
+      }
+      lastCameraRef.current = { lat: center.lat, lng: center.lng, zoom };
+      runProgrammatic(() => {
+        map.flyTo([center.lat, center.lng], zoom, { duration: 0.45, easeLinearity: 0.25 });
+      });
+    }, 120);
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    };
+  }, [focusPointKey, focusLat, focusLng, insets, runProgrammatic]);
+
+  // Внешняя команда центрирования (первая геолокация, «моё местоположение»/«я здесь»):
+  // точка ставится в центр видимой области через штатные padding'и Leaflet.
+  useEffect(() => {
+    const fly = props.flyTo;
+    if (flyTimerRef.current !== null) {
+      window.clearTimeout(flyTimerRef.current);
+      flyTimerRef.current = null;
+    }
+    if (!fly) return;
+    const isNew = flyToHandledRef.current !== fly.nonce;
+    if (isNew) {
+      flyToHandledRef.current = fly.nonce;
+      manualRef.current = false;
+      lastCameraRef.current = null;
+      flyToIntentRef.current = { nonce: fly.nonce, dataKey: fitDataKey, appliedInsetsKey: null };
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    }
+    const intent = flyToIntentRef.current;
+    if (!intent || intent.nonce !== fly.nonce) return;
+    if (intent.dataKey !== fitDataKey) {
+      flyToIntentRef.current = null;
+      return;
+    }
+    if (manualRef.current) {
+      flyToIntentRef.current = null;
+      return;
+    }
+    const insetsKey = `${insets.top}:${insets.bottom}`;
+    if (intent.appliedInsetsKey === insetsKey) return;
+    const point = fly.point;
+    flyTimerRef.current = window.setTimeout(() => {
+      flyTimerRef.current = null;
+      const currentIntent = flyToIntentRef.current;
+      if (!currentIntent || currentIntent.nonce !== fly.nonce) return;
+      if (currentIntent.dataKey !== fitDataKey) return;
+      if (manualRef.current) return;
+      const map = mapRef.current;
+      if (!map) return;
+      currentIntent.appliedInsetsKey = insetsKey;
+      const p: L.LatLngExpression = [point.latitude, point.longitude];
+      runProgrammatic(() => {
+        map.flyToBounds(L.latLngBounds([p, p]), {
+          paddingTopLeft: [0, insets.top],
+          paddingBottomRight: [0, insets.bottom],
+          maxZoom: 16,
+          duration: 0.6,
+        });
+      });
+    }, 120);
+    return () => {
+      if (flyTimerRef.current !== null) {
+        window.clearTimeout(flyTimerRef.current);
+        flyTimerRef.current = null;
+      }
+    };
+  }, [props.flyTo, fitDataKey, insets, runProgrammatic]);
 
   useEffect(() => {
     const map = mapRef.current;

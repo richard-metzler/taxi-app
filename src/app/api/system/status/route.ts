@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { drivers } from "@/db/schema";
-import { and, eq, count } from "drizzle-orm";
+import { and, eq, count, or } from "drizzle-orm";
 
 export const dynamic = 'force-dynamic';
 
@@ -11,11 +11,15 @@ export async function GET() {
       .select({ value: count() })
       .from(drivers)
       .where(
-        and(
-          eq(drivers.isOnline, true),
-          eq(drivers.isBusy, false),
-          eq(drivers.isApproved, true)
-        )
+        or(
+          and(
+            eq(drivers.isOnline, true),
+            eq(drivers.isBusy, false),
+            eq(drivers.isApproved, true),
+          ),
+          // Демо-водители доступны диспетчеру для назначения, даже когда их нет «на линии».
+          and(eq(drivers.isSimulated, true), eq(drivers.isBusy, false)),
+        ),
       );
       
     return NextResponse.json({ count: Number(result.value) });

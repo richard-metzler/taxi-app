@@ -1,5 +1,5 @@
 import "server-only";
-import { count } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { driverLocations, drivers, serviceZones, tariffZones, tariffs, vehicles } from "@/db/schema";
 import { newId } from "./ids";
@@ -51,8 +51,12 @@ const TARIFFS = [
 ];
 
 const ZONES: { id: string; name: string; lat: number; lng: number; radiusKm: number }[] = [
-  { id: "tomsk", name: "Томск", lat: 56.4846, lng: 84.9476, radiusKm: 200 },
+  // 60 км — городская зона. Всё, что дальше, но не дальше SUBURBAN_RANGE_KM от границы,
+  // обслуживается как пригород и без премиальных тарифов.
+  { id: "tomsk", name: "Томск", lat: 56.4846, lng: 84.9476, radiusKm: 60 },
 ];
+/** Старое ошибочное значение радиуса из первой версии сидинга. */
+const LEGACY_TOMSK_RADIUS_KM = 200;
 
 let seeded = false;
 /** Мьютекс: параллельные первые запросы ждут одного и того же сидинга, не создавая дубликаты. */
@@ -93,6 +97,13 @@ async function doSeed(): Promise<void> {
         sortOrder: i + 1,
       })),
     ).onConflictDoNothing();
+  } else {
+    // Мягко исправляем только известное старое значение сидинга, не трогая ручные настройки:
+    // с радиусом 200 км пригород ошибочно считался городом и получал тариф «Бизнес».
+    await db
+      .update(serviceZones)
+      .set({ radiusKm: 60 })
+      .where(and(eq(serviceZones.id, "tomsk"), eq(serviceZones.radiusKm, LEGACY_TOMSK_RADIUS_KM)));
   }
 
   // Все классы тарифов доступны в зоне Томск.

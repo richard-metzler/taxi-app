@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
 import type { AppRole } from "@/shared/role";
@@ -134,6 +135,15 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
           <p className="mt-5 text-center text-xs text-white/55">
             Роль можно сменить на экране входа или в настройках.
           </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-white/10 pt-4 text-sm">
+            <Link href="/login" className="font-bold text-[#FFC400] underline underline-offset-4">
+              Вход по паролю
+            </Link>
+            <span className="text-white/30" aria-hidden="true">·</span>
+            <Link href="/login?role=driver" className="font-bold text-[#FFC400] underline underline-offset-4">
+              Водителю
+            </Link>
+          </div>
         </GlassCard>
       </div>
     </main>

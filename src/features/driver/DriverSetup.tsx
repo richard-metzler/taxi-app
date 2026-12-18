@@ -37,8 +37,6 @@ const FILE_INPUT =
 /** Анкета водителя: тёмная форма, жёлтая CTA и оранжевая 3D-машина. */
 export function DriverSetup({ onComplete }: { onComplete: () => void }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [plate, setPlate] = useState("");
@@ -70,8 +68,6 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
       // JSON через RPC: сессия уходит в конверте, FormData больше не используется.
       await api.driver.register({
         name: name.trim(),
-        phone: phone.trim() || undefined,
-        password: password || undefined,
         vehicle: {
           brand: brand.trim(),
           model: model.trim(),
@@ -119,14 +115,6 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
               <div>
                 <label className={LABEL}>Ваше имя</label>
                 <input type="text" required placeholder="Например: Сергей" className={FIELD} value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div>
-                <label className={LABEL}>Телефон (необязательно)</label>
-                <input type="tel" placeholder="+7 XXX XXX-XX-XX" className={FIELD} value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </div>
-              <div>
-                <label className={LABEL}>Пароль (необязательно)</label>
-                <input type="password" placeholder="Для входа по номеру" className={FIELD} value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               <div>
                 <label className={LABEL}>Марка автомобиля</label>

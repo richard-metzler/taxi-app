@@ -4,7 +4,6 @@ import type { EstimateView, OrderSummary, OrderView, Place, UserProfile } from "
 import type { AvailableOrderView, DriverStateView, DriverTripView } from "./driver-types";
 import type { AppRole } from "./role";
 import type { DriverAction } from "../core/driver-flow";
-import type { VehicleInput } from "../core/vehicle";
 
 /** Ошибка API с кодом и сообщением для пользователя. */
 export class ApiError extends Error {
@@ -161,7 +160,7 @@ export type TransportDiagnostics = {
 
 async function authenticate(
   path: "/api/auth/register" | "/api/auth/login",
-  body: { phone: string; password: string; name?: string; role?: AppRole; vehicle?: VehicleInput },
+  body: { phone: string; password: string; name?: string; role?: AppRole },
 ): Promise<{ user: UserProfile }> {
   const result = await request<{ user: UserProfile; token: string }>(path, { method: "POST", body });
   if (!TOKEN_RE.test(result.token ?? "")) {
@@ -175,7 +174,7 @@ async function authenticate(
 export const api = {
   auth: {
     /** Регистрация: имя, телефон и пароль. Пароль не сохраняется в браузере. */
-    register: (input: { phone: string; name: string; password: string; role: AppRole; vehicle?: VehicleInput }) =>
+    register: (input: { phone: string; name: string; password: string; role: AppRole }) =>
       authenticate("/api/auth/register", input),
     /** Вход по номеру и паролю в выбранной роли. Токен сохраняется внутри API-слоя. */
     login: (input: { phone: string; password: string; role: AppRole }) =>
@@ -202,8 +201,6 @@ export const api = {
   driver: {
     register: (data: {
       name: string;
-      phone?: string;
-      password?: string;
       vehicle: { brand: string; model: string; color: string; plate: string; class: string };
       selfieBase64: string;
       licenseBase64: string;

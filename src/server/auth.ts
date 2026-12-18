@@ -2,16 +2,17 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { drivers, sessions, users, vehicles, userRoles, type User } from "@/db/schema";
+import { drivers, sessions, users, userRoles, type User } from "@/db/schema";
 import { AppError, Errors } from "@/core/errors";
 import { normalizePhone } from "@/core/phone";
-import { validateVehicle, type VehicleInput } from "@/core/vehicle";
+import { passwordPolicyError } from "@/core/password-policy";
 import { readTokenCandidates, type TokenSource } from "./session-transport";
 import { recordAuthDiagnostic } from "./diagnostics";
 import { hashPassword, verifyPassword } from "./password";
 import { isPasswordBreached } from "./password-breach";
 import { consumeLoginAttempt, consumeRegistrationAttempt, resetAuthAttempts } from "./auth-throttle";
 import { newId } from "./ids";
+import { isUniqueViolation } from "./db-errors";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 дней вместо 30
 
@@ -58,29 +59,31 @@ export type SignInResult = { user: User; token: string; expiresAt: Date };
  */
 export async function setUserRole(userId: string, role: AccountRole): Promise<void> {
   const now = new Date();
-  await db.update(users).set({ role, updatedAt: now }).where(eq(users.id, userId));
-  await db.insert(userRoles).values({ userId, role }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ role, updatedAt: now }).where(eq(users.id, userId));
+    await tx.insert(userRoles).values({ userId, role }).onConflictDoNothing();
 
-  if (role === "driver") {
-    const [driver] = await db.select().from(drivers).where(eq(drivers.userId, userId));
-    if (!driver) {
-      await db.insert(drivers).values({
-        id: newId(),
-        userId,
-        name: "Водитель",
-        photoUrl: null,
-        isOnline: false,
-        isBusy: false,
-        isApproved: false,
-        isSimulated: false,
-        rating: 5,
-        createdAt: now,
-      });
+    if (role === "driver") {
+      const [driver] = await tx.select().from(drivers).where(eq(drivers.userId, userId));
+      if (!driver) {
+        await tx.insert(drivers).values({
+          id: newId(),
+          userId,
+          name: "Водитель",
+          photoUrl: null,
+          isOnline: false,
+          isBusy: false,
+          isApproved: false,
+          isSimulated: false,
+          rating: 5,
+          createdAt: now,
+        });
+      }
+    } else {
+      // Пассажир не должен получать MAX-уведомления о новых заказах и оставаться на линии.
+      await tx.update(drivers).set({ isOnline: false, isBusy: false }).where(eq(drivers.userId, userId));
     }
-  } else {
-    // Пассажир не должен получать MAX-уведомления о новых заказах и оставаться на линии.
-    await db.update(drivers).set({ isOnline: false, isBusy: false }).where(eq(drivers.userId, userId));
-  }
+  });
 }
 
 async function issueSession(user: User): Promise<SignInResult> {
@@ -106,20 +109,15 @@ export async function registerWithPassword(input: {
   name: unknown;
   password: unknown;
   role?: unknown;
-  vehicle?: unknown;
 }): Promise<SignInResult> {
   const role = requestedRole(input.role);
   const phone = validatedPhone(input.phone);
   const name = validatedName(input.name);
   if (typeof input.password !== "string") throw Errors.validation("Введите пароль");
   const password = input.password;
-
-  let vehicle: VehicleInput | null = null;
-  if (role === "driver") {
-    const checked = validateVehicle(input.vehicle);
-    if (!checked.ok) throw Errors.validation(checked.error);
-    vehicle = checked.value;
-  }
+  // Проверяем политику до обращения к внешнему сервису и до дорогого scrypt.
+  const policyError = passwordPolicyError(password);
+  if (policyError) throw Errors.validation(policyError);
   await consumeRegistrationAttempt(phone);
 
   const existing = await findByPhone(phone);
@@ -133,51 +131,63 @@ export async function registerWithPassword(input: {
   const passwordHash = await hashPassword(password);
   let user: User;
 
-  if (existing) {
-    const now = new Date();
-    await db.update(users).set({ name, passwordHash, updatedAt: now }).where(and(eq(users.id, existing.id), isNull(users.passwordHash)));
-    const refreshed = await db.select().from(users).where(eq(users.id, existing.id));
-    if (!refreshed[0]) throw phoneTakenError(existing.role, role);
-    user = refreshed[0];
-  } else {
-    const userId = newId();
-    await db.insert(users).values({
-      id: userId,
-      phone,
-      name,
-      passwordHash,
-      role,
-      navigator: "yandex",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    const created = await db.select().from(users).where(eq(users.id, userId));
-    if (!created[0]) throw phoneTakenError(null, role);
-    user = created[0];
+  try {
+    user = await db.transaction(async (tx) => {
+      const now = new Date();
+      if (existing) {
+        // Старый профиль без пароля: обновляем условно, чтобы параллельный запрос
+        // не смог войти под паролем, который фактически не был сохранён.
+        const [upgraded] = await tx
+          .update(users)
+          .set({ name, passwordHash, updatedAt: now })
+          .where(and(eq(users.id, existing.id), isNull(users.passwordHash)))
+          .returning();
+        if (!upgraded) throw phoneTakenError(existing.role, role);
+        await tx.insert(userRoles).values({ userId: upgraded.id, role: "passenger" }).onConflictDoNothing();
+        return upgraded;
+      }
 
-    if (role === "driver" && vehicle) {
-      const driverId = newId();
-      await db.insert(drivers).values({
-        id: driverId,
-        userId: user.id,
-        name,
-        photoUrl: null,
-        isOnline: false,
-        isBusy: false,
-        isSimulated: false,
-        rating: 5,
-        createdAt: new Date(),
-      });
-      await db.insert(vehicles).values({
-        id: newId(),
-        driverId,
-        brand: vehicle.brand,
-        model: vehicle.model,
-        color: vehicle.color,
-        plate: vehicle.plate,
-        tariffId: vehicle.tariffId,
-      });
+      const userId = newId();
+      const [created] = await tx
+        .insert(users)
+        .values({
+          id: userId,
+          phone,
+          name,
+          passwordHash,
+          role,
+          navigator: "yandex",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (!created) throw phoneTakenError(null, role);
+      await tx.insert(userRoles).values({ userId: created.id, role }).onConflictDoNothing();
+
+      if (role === "driver") {
+        // Автомобиль и документы водитель добавляет в анкете (/driver → DriverSetup).
+        // Профиль создаётся сразу, чтобы после входа открылась именно анкета, а не ошибка.
+        await tx.insert(drivers).values({
+          id: newId(),
+          userId: created.id,
+          name,
+          photoUrl: null,
+          isOnline: false,
+          isBusy: false,
+          isApproved: false,
+          isSimulated: false,
+          rating: 5,
+          createdAt: now,
+        });
+      }
+      return created;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      const concurrent = await findByPhone(phone);
+      throw phoneTakenError(concurrent?.role ?? null, role);
     }
+    throw error;
   }
 
   await resetAuthAttempts("register", phone);
@@ -215,8 +225,12 @@ export async function signInWithPassword(input: { phone: unknown; password: unkn
  * снимать водителя с линии.
  */
 export async function signInWithMax(maxUserId: string, role?: AccountRole, name?: string): Promise<SignInResult> {
-  // Имя приходит из проверенного initData, но всё равно ограничиваем длину (defense-in-depth).
-  const safeName = typeof name === "string" ? Array.from(name.trim()).slice(0, 60).join("") : undefined;
+  // Имя приходит из проверенного initData или как безопасный запасной вариант из онбординга.
+  // Ограничиваем длину и убираем управляющие символы (defense-in-depth).
+  const safeName =
+    typeof name === "string"
+      ? Array.from(name.replace(/[\u0000-\u001f\u007f]/g, " ").trim()).slice(0, 60).join("") || undefined
+      : undefined;
   const phone = `max_${maxUserId}`;
   const [existing] = await db.select().from(users).where(eq(users.phone, phone));
 
@@ -239,15 +253,35 @@ export async function signInWithMax(maxUserId: string, role?: AccountRole, name?
   } else {
     const initialRole = role ?? "passenger";
     const userName = safeName || "Пользователь MAX";
-    const [created] = await db.insert(users).values({
-      phone,
-      name: userName,
-      passwordHash: null,
-      role: initialRole,
-      navigator: "yandex",
-    }).returning();
+    const created = await db.transaction(async (tx) => {
+      const [account] = await tx
+        .insert(users)
+        .values({
+          phone,
+          name: userName,
+          passwordHash: null,
+          role: initialRole,
+          navigator: "yandex",
+        })
+        .returning();
+      await tx.insert(userRoles).values({ userId: account.id, role: initialRole }).onConflictDoNothing();
+      if (initialRole === "driver") {
+        await tx.insert(drivers).values({
+          id: newId(),
+          userId: account.id,
+          name: userName,
+          photoUrl: null,
+          isOnline: false,
+          isBusy: false,
+          isApproved: false,
+          isSimulated: false,
+          rating: 5,
+          createdAt: new Date(),
+        });
+      }
+      return account;
+    });
     user = created;
-    await setUserRole(user.id, initialRole);
     user.role = initialRole;
   }
 

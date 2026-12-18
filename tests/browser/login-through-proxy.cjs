@@ -150,7 +150,10 @@ async function run(browser, key, s) {
     await onboard(f, mock);
     steps.push("MAX-онбординг — успешно, сессия живёт без cookie и заголовков");
 
+    // Поле ввода открывается по нажатию на строку адреса назначения.
+    await f.click('button:has-text("Куда едем?")');
     await f.fill('input[placeholder="Адрес назначения"]', "Красноармейская 120");
+    await f.click("#home-order-sheet-toggle"); // «Готово»: закрываем ввод адреса
     await f.click("#home-order-sheet-toggle");
     if ((await f.getAttribute("#home-order-sheet-toggle", "aria-expanded")) !== "false") {
       throw new Error("Нижняя панель заказа не свернулась");
@@ -159,6 +162,10 @@ async function run(browser, key, s) {
       throw new Error("Поля адреса остались видимыми после сворачивания панели");
     }
     await f.click("#home-order-sheet-toggle");
+    if (!(await bodyText(f)).includes("Красноармейская 120")) {
+      throw new Error("После разворачивания панели потерялся введённый адрес");
+    }
+    await f.click('button:has-text("Красноармейская 120")');
     if ((await f.inputValue('input[placeholder="Адрес назначения"]')) !== "Красноармейская 120") {
       throw new Error("После разворачивания панели потерялся введённый адрес");
     }

@@ -220,7 +220,8 @@ export async function acceptOrder(driver: Driver, orderId: string): Promise<void
 
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw Errors.notFound("Заказ");
-  if (order.status !== "searching" || order.driverId) {
+  const searchExpired = Date.now() - new Date(order.updatedAt).getTime() > SEARCH_TIMEOUT_MS;
+  if (order.status !== "searching" || order.driverId || searchExpired) {
     throw new AppError("order_unavailable", "Заказ уже принят другим водителем или отменён", 409);
   }
   if (order.tariffId !== vehicle.tariffId) {
@@ -295,7 +296,8 @@ export async function performDriverAction(driver: Driver, orderId: string, rawAc
       .returning();
     if (!returned) throw new AppError("cannot_decline", "От заказа уже нельзя отказаться", 409);
     // Запоминаем отказ: такой заказ больше не будет предложен этому водителю.
-    await db.insert(declinedOrders).values({ id: newId(), driverId: driver.id, orderId: order.id });
+    // Повторный отказ от того же заказа не должен падать на уникальном индексе.
+    await db.insert(declinedOrders).values({ id: newId(), driverId: driver.id, orderId: order.id }).onConflictDoNothing();
     await db.update(drivers).set({ isBusy: false }).where(eq(drivers.id, driver.id));
     await addOrderEvent(returned, "driver_declined");
 
@@ -338,10 +340,23 @@ export async function performDriverAction(driver: Driver, orderId: string, rawAc
  * даже после перезагрузки страницы (declinedOrders учитывается в listAvailableOrders).
  */
 export async function declineOffer(driver: Driver, orderId: string): Promise<void> {
+  if (!driver.isApproved) throw new AppError("not_approved", "Ваша анкета еще на модерации.", 403);
+  if (!driver.isOnline || driver.isBusy) {
+    throw new AppError("driver_offline", "Чтобы пропустить заказ, выйдите на линию и завершите текущий заказ", 409);
+  }
+  const vehicle = await loadVehicle(driver.id);
+  const location = await loadLocation(driver.id);
+  if (!location) throw Errors.validation("Не удалось определить местоположение");
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw Errors.notFound("Заказ");
   if (order.status !== "searching" || order.driverId) {
     throw new AppError("order_unavailable", "Заказ уже недоступен", 409);
+  }
+  if (order.tariffId !== vehicle.tariffId) {
+    throw new AppError("wrong_class", "Этот заказ предназначен для другого класса автомобиля", 403);
+  }
+  if (haversineMeters(location, { latitude: order.pickupLat, longitude: order.pickupLng }) > MAX_PICKUP_DISTANCE_KM * 1000) {
+    throw new AppError("too_far", "Пассажир слишком далеко от вас", 409);
   }
   // onConflictDoNothing защищает от повторного отказа (уникальный индекс в schema).
   await db.insert(declinedOrders).values({ id: newId(), driverId: driver.id, orderId }).onConflictDoNothing();

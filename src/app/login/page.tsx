@@ -1,15 +1,16 @@
-import { redirect } from "next/navigation";
-import { safeNextPath } from "@/core/navigation";
+import { LoginFlow } from "@/features/authentication/LoginFlow";
 
 /**
- * /login — совместимый адрес. Вход показывается на самих экранах ролей,
- * поэтому здесь только перенаправление на запрошенную страницу (или на главный экран).
+ * /login — вход по телефону и паролю. По умолчанию открывается роль пассажира,
+ * с ?role=driver — вход и регистрация водителя. После успешного входа LoginFlow
+ * клиентским переходом открывает раздел выбранной роли.
  */
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { next } = await searchParams;
-  redirect(safeNextPath(Array.isArray(next) ? next[0] : next, "/home"));
+  const { role } = await searchParams;
+  const value = Array.isArray(role) ? role[0] : role;
+  return <LoginFlow role={value === "driver" ? "driver" : "passenger"} />;
 }

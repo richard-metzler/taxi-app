@@ -287,6 +287,7 @@ export default function DriverHomePage() {
       <div className="absolute inset-x-0 bottom-0 z-[1] h-[36%] opacity-[0.24] grayscale-[0.5]">
         <RideMap
           center={DEFAULT_CENTER}
+          provider={user.navigator}
           pickup={mapPickup}
           destination={mapDestination}
           route={currentOrder?.routeGeometry ?? null}
