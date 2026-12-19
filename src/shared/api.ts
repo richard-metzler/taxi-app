@@ -176,6 +176,9 @@ export const api = {
     /** Вход по номеру и паролю в выбранной роли. Токен сохраняется внутри API-слоя. */
     login: (input: { phone: string; password: string; role: AppRole }) =>
       authenticate("/api/auth/login", input),
+    /** Смена роли текущего пользователя без выхода из аккаунта. */
+    switchRole: (role: AppRole) =>
+      request<{ user: UserProfile }>("/api/auth/role", { method: "POST", body: { role } }),
     /** Восстановление сессии. Недействительный токен удаляется (если не было нового входа). */
     me: async (): Promise<{ user: UserProfile | null }> => {
       const epoch = loginEpoch;

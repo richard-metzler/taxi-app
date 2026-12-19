@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BrandMark } from "@/core/widgets/BrandMark";
+import { ErrorBanner } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
+import { api, ApiError, setSessionToken } from "@/shared/api";
+import { useSession } from "@/shared/session";
 import type { AppRole } from "@/shared/role";
 import type { UserProfile } from "@/shared/types";
-import { setSessionToken } from "@/shared/api";
 import { enableMaxAutoLogin } from "@/shared/max-login";
 
 /** Минимальный интерфейс MAX Bridge: unsafe-данные — только для подсказок в интерфейсе. */
@@ -19,14 +22,52 @@ function getWebApp(): MaxWebApp | undefined {
   return (window as Window & { WebApp?: MaxWebApp }).WebApp;
 }
 
+/** Подписанный initData из MAX: SDK, sessionStorage и хэш адреса запуска. */
+function readMaxInitData(): string | null {
+  try {
+    const fromSdk = getWebApp()?.initData;
+    if (fromSdk) return fromSdk;
+  } catch {
+    // SDK мог не инициализироваться — пробуем запасные источники.
+  }
+  try {
+    const stored = window.sessionStorage.getItem("WebAppData");
+    if (stored) return stored;
+  } catch {
+    // Хранилище недоступно.
+  }
+  const parseHash = (hash: string): string | null => {
+    try {
+      return new URLSearchParams(hash.replace(/^#/, "")).get("WebAppData");
+    } catch {
+      return null;
+    }
+  };
+  try {
+    const fromLocation = parseHash(window.location.hash);
+    if (fromLocation) return fromLocation;
+    const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (entry?.name) {
+      const fromEntry = parseHash(new URL(entry.name).hash);
+      if (fromEntry) return fromEntry;
+    }
+  } catch {
+    // Нет доступа к history API.
+  }
+  return null;
+}
+
 const OPTIONS: { role: AppRole; icon: string; title: string; text: string }[] = [
   { role: "passenger", icon: "🧍", title: "Я пассажир", text: "Заказать поездку по городу" },
   { role: "driver", icon: "🚖", title: "Я водитель", text: "Принимать заказы и возить пассажиров" },
 ];
 
 export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserProfile) => void }) {
+  const router = useRouter();
+  const { user } = useSession();
   const [loading, setLoading] = useState<AppRole | null>(null);
   const [nameHint, setNameHint] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const ensureWebApp = async (): Promise<MaxWebApp | undefined> => {
     let webApp = getWebApp();
@@ -34,11 +75,22 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
 
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
+      const timer = setTimeout(() => {
+        script.remove();
+        reject(new Error("MAX SDK не загрузился"));
+      }, 1500);
       script.src = "https://st.max.ru/js/max-web-app.js";
       script.integrity = "sha384-DBHJBcpeTCUuptwLqB8FuQxMBBXDafKtyM/kOg+3PkHhCDtMaCcbpNliwOqgCjoA";
       script.crossOrigin = "anonymous";
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Не удалось загрузить MAX SDK"));
+      script.onload = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      script.onerror = () => {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error("Не удалось загрузить MAX SDK"));
+      };
       document.body.appendChild(script);
     });
     webApp = getWebApp();
@@ -48,13 +100,31 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
   };
 
   const handleSelect = async (role: AppRole) => {
-    enableMaxAutoLogin();
+    if (loading !== null) return;
+    setError(null);
     setLoading(role);
     try {
-      const webApp = await ensureWebApp();
-      const initData = webApp?.initData;
+      // Уже вошедший пользователь меняет роль сразу, без выхода и повторного входа.
+      if (user) {
+        const { user: updated } = await api.auth.switchRole(role);
+        enableMaxAutoLogin();
+        onChoose(role, updated);
+        return;
+      }
+
+      let initData = readMaxInitData();
       if (!initData) {
-        alert("Не удалось получить данные MAX. Откройте приложение через MAX.");
+        try {
+          await ensureWebApp();
+          initData = readMaxInitData();
+        } catch {
+          initData = null;
+        }
+      }
+
+      // Вне MAX роль можно выбрать после входа по телефону — откроем форму нужной роли.
+      if (!initData) {
+        router.replace(role === "driver" ? "/login?role=driver" : "/login");
         return;
       }
 
@@ -74,9 +144,16 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
       }
       // Сессия должна работать и без cookie (прокси превью их удаляет).
       if (typeof data.token === "string") setSessionToken(data.token);
+      enableMaxAutoLogin();
       onChoose(role, data.user);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Ошибка");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Не удалось выбрать роль. Попробуйте ещё раз.",
+      );
     } finally {
       setLoading(null);
     }
@@ -108,13 +185,19 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3">
+          {error ? (
+            <div className="mt-4">
+              <ErrorBanner message={error} />
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex flex-col gap-3" aria-busy={loading !== null}>
             {OPTIONS.map((option) => (
               <button
                 key={option.role}
                 id={`role-${option.role}`}
                 type="button"
-                onClick={() => handleSelect(option.role)}
+                onClick={() => void handleSelect(option.role)}
                 disabled={loading !== null}
                 className="group flex min-h-24 items-center gap-4 rounded-[22px] border border-black/[0.06] bg-[#F2F3F5] p-4 text-left transition hover:border-[#F2C200]/60 active:scale-[0.99] disabled:opacity-50"
               >

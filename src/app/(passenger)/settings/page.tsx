@@ -101,13 +101,17 @@ export default function SettingsPage() {
     }
   };
 
-  // Единая реализация выхода: обычный выход остаётся в разделе роли, смена роли ведёт к выбору.
-  const leave = async (forgetRole: boolean) => {
+  // Обычный выход завершает сессию; смена роли оставляет вход и открывает выбор роли.
+  const switchRole = () => {
+    clearStoredRole();
+    router.push("/?switch=true");
+  };
+
+  const leave = async () => {
     setSigningOut(true);
     setError(null);
     try {
-      if (forgetRole) clearStoredRole();
-      await signOut(forgetRole ? { to: "/?switch=true" } : undefined);
+      await signOut();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Не удалось выйти");
       setSigningOut(false);
@@ -189,14 +193,14 @@ export default function SettingsPage() {
 
         {/* Управление аккаунтом — отдельная секция, а не часть навигатора */}
         <Group title="Аккаунт">
-          <Row icon="🔄" label="Сменить роль" trailing={<Chevron />} onClick={() => void leave(true)} disabled={signingOut} />
+          <Row icon="🔄" label="Сменить роль" trailing={<Chevron />} onClick={switchRole} disabled={signingOut} />
           <div className="flex items-center gap-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
               🚪
             </span>
             <button
               type="button"
-              onClick={() => void leave(false)}
+              onClick={() => void leave()}
               disabled={signingOut}
               className="flex-1 text-left text-base font-semibold text-[#21201F] transition-opacity disabled:opacity-50"
             >

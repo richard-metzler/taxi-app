@@ -6,6 +6,7 @@ import * as authLogout from "../auth/logout/route";
 import * as authMe from "../auth/me/route";
 import * as authRegister from "../auth/register/route";
 import * as authLogin from "../auth/login/route";
+import * as authRole from "../auth/role/route";
 import * as diagnosticsTransport from "../diagnostics/transport/route";
 import * as fareEstimate from "../fare/estimate/route";
 import * as geocodeReverse from "../geocode/reverse/route";
@@ -53,6 +54,7 @@ const ROUTES: RouteDef[] = [
   { method: "POST", pattern: /^\/api\/driver\/register$/, run: (req) => driverRegister.POST(req) },
   { method: "POST", pattern: /^\/api\/auth\/register$/, run: (req) => authRegister.POST(req) },
   { method: "POST", pattern: /^\/api\/auth\/login$/, run: (req) => authLogin.POST(req) },
+  { method: "POST", pattern: /^\/api\/auth\/role$/, run: (req) => authRole.POST(req) },
   { method: "POST", pattern: /^\/api\/auth\/logout$/, run: (req) => authLogout.POST(req) },
   { method: "GET", pattern: /^\/api\/auth\/me$/, run: () => authMe.GET() },
   { method: "PATCH", pattern: /^\/api\/profile$/, run: (req) => profile.PATCH(req) },

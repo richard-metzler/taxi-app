@@ -87,13 +87,17 @@ export default function DriverSettingsPage() {
     }
   };
 
-  // Единая реализация выхода: обычный выход остаётся в разделе водителя, смена роли ведёт к выбору.
-  const leave = async (forgetRole: boolean) => {
+  // Обычный выход завершает сессию; смена роли оставляет вход и открывает выбор роли.
+  const switchRole = () => {
+    clearStoredRole();
+    router.push("/?switch=true");
+  };
+
+  const leave = async () => {
     setSigningOut(true);
     setError(null);
     try {
-      if (forgetRole) clearStoredRole();
-      await signOut(forgetRole ? { to: "/?switch=true" } : undefined);
+      await signOut();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Не удалось выйти");
       setSigningOut(false);
@@ -202,7 +206,7 @@ export default function DriverSettingsPage() {
             </span>
             <button
               type="button"
-              onClick={() => void leave(true)}
+              onClick={switchRole}
               disabled={signingOut}
               className="flex-1 text-left text-base font-semibold text-ink transition-opacity disabled:opacity-50"
             >
@@ -215,7 +219,7 @@ export default function DriverSettingsPage() {
             </span>
             <button
               type="button"
-              onClick={() => void leave(false)}
+              onClick={() => void leave()}
               disabled={signingOut}
               className="flex-1 text-left text-base font-semibold text-[#21201F] transition-opacity disabled:opacity-50"
             >
