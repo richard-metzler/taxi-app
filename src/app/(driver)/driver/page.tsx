@@ -50,7 +50,6 @@ export default function DriverHomePage() {
   const [collapsed, setCollapsed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<{ point: LatLng; nonce: number } | null>(null);
-  const [todayEarnings, setTodayEarnings] = useState(0);
   const previousOrderId = useRef<string | null>(null);
   const centered = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -73,29 +72,6 @@ export default function DriverHomePage() {
   }, [currentOrder]);
   const selected = available.find((order) => order.id === selectedId) ?? null;
   const filteredAvailable = available.filter((o) => !declinedIds.has(o.id));
-
-  // Заработок за сегодня — только сумма из уже загруженных поездок, без платежей и выплат.
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    void Promise.resolve().then(async () => {
-      try {
-        const { items } = await api.driver.history();
-        if (cancelled) return;
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const total = items
-          .filter((trip) => trip.status === "completed" && new Date(trip.createdAt) >= startOfToday)
-          .reduce((sum, trip) => sum + trip.price, 0);
-        setTodayEarnings(total);
-      } catch {
-        // Плашка заработка необязательна: при ошибке остаётся 0 ₽.
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   // Новый заказ раскрывает панель; исчезновение заказа объясняется пользователю.
   useEffect(() => {
@@ -344,13 +320,6 @@ export default function DriverHomePage() {
               </div>
             </div>
           </GlassCard>
-
-          {!currentOrder ? (
-            <GlassCard className="!rounded-full px-4 py-2.5 text-right">
-              <div className="text-sm font-extrabold text-[#21201F]">{formatMoney(todayEarnings)}</div>
-              <div className="text-[10px] text-muted">за сегодня</div>
-            </GlassCard>
-          ) : null}
         </div>
 
         {userPosition ? (
