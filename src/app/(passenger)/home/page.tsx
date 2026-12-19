@@ -274,7 +274,7 @@ export default function HomePage() {
         }}
         onProfile={() => router.push("/settings")}
         iconBack
-        center={
+        leading={
           availableDrivers !== null ? (
             <div className="flex h-11 items-center gap-2 rounded-full border border-black/[0.06] bg-white px-3 shadow-[0_4px_14px_rgba(20,21,23,0.12)]">
               <span

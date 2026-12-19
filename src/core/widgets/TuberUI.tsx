@@ -9,15 +9,15 @@ export function TuberHeader({
   onBack,
   onProfile,
   brand = "рядом",
-  center,
+  leading,
   actions,
   iconBack = false,
 }: {
   onBack?: () => void;
   onProfile?: () => void;
   brand?: string;
-  /** Слот по центру вместо названия бренда (например, счётчик машин). */
-  center?: ReactNode;
+  /** Дополнительные элементы сразу после кнопки «Назад». */
+  leading?: ReactNode;
   /** Дополнительные действия перед кнопкой профиля. */
   actions?: ReactNode;
   /** Компактная круглая кнопка «Назад» вместо подписи. */
@@ -25,35 +25,36 @@ export function TuberHeader({
 }) {
   return (
     <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+14px)] pb-2 text-ink">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={!onBack}
-        aria-label={iconBack ? "Назад" : undefined}
-        className={
-          iconBack
-            ? "relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-2xl text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
-            : "relative z-30 flex h-11 items-center gap-0.5 rounded-full bg-white px-3.5 text-[15px] font-semibold text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
-        }
+      <div className="relative z-30 flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!onBack}
+          aria-label={iconBack ? "Назад" : undefined}
+          className={
+            iconBack
+              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-2xl text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
+              : "flex h-11 shrink-0 items-center gap-0.5 rounded-full bg-white px-3.5 text-[15px] font-semibold text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
+          }
+        >
+          {iconBack ? (
+            <span className="text-2xl leading-none">‹</span>
+          ) : (
+            <>
+              <span className="text-2xl leading-none">‹</span> Назад
+            </>
+          )}
+        </button>
+        {leading}
+      </div>
+      <span
+        className={`pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center rounded-full bg-white/90 px-3.5 text-[20px] font-black tracking-tight text-ink shadow-[0_3px_12px_rgba(20,21,23,0.10)] ${
+          leading ? "max-[359px]:hidden" : ""
+        }`}
       >
-        {iconBack ? (
-          <span className="text-2xl leading-none">‹</span>
-        ) : (
-          <>
-            <span className="text-2xl leading-none">‹</span> Назад
-          </>
-        )}
-      </button>
-      {center !== undefined ? (
-        <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center">
-          {center}
-        </div>
-      ) : (
-        <span className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center rounded-full bg-white/90 px-3.5 text-[20px] font-black tracking-tight text-ink shadow-[0_3px_12px_rgba(20,21,23,0.10)]">
-          {brand}
-        </span>
-      )}
-      <div className="relative z-30 flex items-center gap-2">
+        {brand}
+      </span>
+      <div className="relative z-30 flex shrink-0 items-center gap-2">
         {actions}
         <button
           type="button"
