@@ -2,7 +2,7 @@ import { LoginFlow } from "@/features/authentication/LoginFlow";
 
 /**
  * /login — вход по телефону и паролю. По умолчанию открывается роль пассажира,
- * с ?role=driver — вход и регистрация водителя. После успешного входа LoginFlow
+ * с ?role=driver — вход водителя. После успешного входа LoginFlow
  * клиентским переходом открывает раздел выбранной роли.
  */
 export default async function LoginPage({

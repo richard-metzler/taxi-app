@@ -7,11 +7,11 @@ import { SplashScreen } from "@/core/widgets/SplashScreen";
 import type { AppRole } from "@/shared/role";
 
 export function AuthGate({ children, role }: { children: ReactNode; role: AppRole }) {
-  const { user, loading } = useSession();
+  const { user, loading, redirectingAfterSignOut } = useSession();
   const router = useRouter();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || redirectingAfterSignOut) return;
 
     // 🚀 Если нет пользователя или его роль не совпадает с требуемой,
     // возвращаемся на главную (тихий вход или онбординг).
@@ -20,10 +20,10 @@ export function AuthGate({ children, role }: { children: ReactNode; role: AppRol
     if (!user || user.role !== role) {
       router.replace("/");
     }
-  }, [user, loading, role, router]);
+  }, [user, loading, role, router, redirectingAfterSignOut]);
 
   // Пока сессия не загружена (и во время перенаправления) показываем стартовый экран.
-  if (loading || !user || user.role !== role) {
+  if (loading || redirectingAfterSignOut || !user || user.role !== role) {
     return <SplashScreen />;
   }
 

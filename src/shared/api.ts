@@ -159,7 +159,7 @@ export type TransportDiagnostics = {
 };
 
 async function authenticate(
-  path: "/api/auth/register" | "/api/auth/login",
+  path: "/api/auth/login",
   body: { phone: string; password: string; name?: string; role?: AppRole },
 ): Promise<{ user: UserProfile }> {
   const result = await request<{ user: UserProfile; token: string }>(path, { method: "POST", body });
@@ -173,9 +173,6 @@ async function authenticate(
 /** Клиентский API. Единственная точка обращений к серверу из интерфейса. */
 export const api = {
   auth: {
-    /** Регистрация: имя, телефон и пароль. Пароль не сохраняется в браузере. */
-    register: (input: { phone: string; name: string; password: string; role: AppRole }) =>
-      authenticate("/api/auth/register", input),
     /** Вход по номеру и паролю в выбранной роли. Токен сохраняется внутри API-слоя. */
     login: (input: { phone: string; password: string; role: AppRole }) =>
       authenticate("/api/auth/login", input),

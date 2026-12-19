@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, getLoginEpoch, UNAUTHORIZED_EVENT } from "./api";
 import { isAppRole, setStoredRole } from "./role";
 import { disableMaxAutoLogin } from "./max-login";
@@ -19,6 +19,8 @@ type SessionContextValue = {
   refresh: () => Promise<void>;
   /** Выход. По умолчанию ведёт на онбординг без тихого входа; `to` задаёт другой адрес (например, "/?switch=true" для смены роли). */
   signOut: (options?: { to?: string }) => Promise<void>;
+  /** Идёт клиентский переход после выхода — AuthGate не должен перехватывать его адресом "/". */
+  redirectingAfterSignOut: boolean;
   notify: (title: string, body: string) => void;
 };
 
@@ -35,10 +37,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [signOutDestination, setSignOutDestination] = useState<string | null>(null);
   const sinceRef = useRef<string | null>(null);
   const userRef = useRef<UserProfile | null>(null);
   const toastTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const router = useRouter();
+  const pathname = usePathname();
 
   userRef.current = user;
 
@@ -136,6 +140,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [user, notify]);
 
+  // Переход после выхода состоялся — снимаем защиту, чтобы AuthGate снова работал как обычно.
+  useEffect(() => {
+    if (!signOutDestination) return;
+    const targetPath = signOutDestination.split("?")[0] || "/";
+    if (pathname === targetPath) {
+      void Promise.resolve().then(() => setSignOutDestination(null));
+    }
+  }, [pathname, signOutDestination]);
+
   const completeSignIn = useCallback((u: UserProfile) => {
     setUserState(u);
     setLoading(false);
@@ -147,21 +160,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (options?: { to?: string }) => {
       // Явный выход не должен сразу завершаться тихим входом через MAX.
       disableMaxAutoLogin();
+      const destination = options?.to ?? "/?loggedOut=1";
       try {
         await api.auth.logout();
       } finally {
+        // Фиксируем назначение выхода до сброса пользователя: иначе AuthGate на
+        // защищённой странице успевает перенаправить на "/" и теряет ?switch=true.
+        setSignOutDestination(destination);
         setUserState(null);
         // После выхода показываем онбординг, а не раздел роли: без сессии он всё равно
         // недоступен. `loggedOut` переживает перезагрузку, даже если хранилище заблокировано.
         // К выбору роли ведёт только явная смена роли.
-        router.replace(options?.to ?? "/?loggedOut=1");
+        router.replace(destination);
       }
     },
     [router],
   );
 
   return (
-    <SessionContext.Provider value={{ user, loading, completeSignIn, setUser, refresh, signOut, notify }}>
+    <SessionContext.Provider
+      value={{
+        user,
+        loading,
+        completeSignIn,
+        setUser,
+        refresh,
+        signOut,
+        redirectingAfterSignOut: signOutDestination !== null,
+        notify,
+      }}
+    >
       {children}
       <div className="pointer-events-none fixed top-3 left-0 right-0 z-[3000] flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (

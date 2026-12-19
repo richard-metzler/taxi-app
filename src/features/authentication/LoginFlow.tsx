@@ -5,14 +5,11 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api";
 import { useSession } from "@/shared/session";
 import { clearStoredRole, homePathForRole, isAppRole, type AppRole } from "@/shared/role";
-import { disableMaxAutoLogin } from "@/shared/max-login";
 import { normalizePhone } from "@/core/phone";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordPolicyError } from "@/core/password-policy";
+import { PASSWORD_MAX_LENGTH } from "@/core/password-policy";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { Button, ErrorBanner } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
-
-type Mode = "login" | "register";
 
 type Props = { role: AppRole; notice?: string | null };
 
@@ -25,14 +22,12 @@ function PasswordField({
   label,
   value,
   onChange,
-  registration,
   disabled,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  registration: boolean;
   disabled: boolean;
 }) {
   const [visible, setVisible] = useState(false);
@@ -44,12 +39,11 @@ function PasswordField({
           id={id}
           name={id}
           type={visible ? "text" : "password"}
-          autoComplete={registration ? "new-password" : "current-password"}
+          autoComplete="current-password"
           className="min-w-0 flex-1 bg-transparent py-4 text-base text-ink outline-none placeholder:text-[#9B9B9B]"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder={registration ? "Придумайте пароль" : "Введите пароль"}
-          minLength={registration ? PASSWORD_MIN_LENGTH : undefined}
+          placeholder="Введите пароль"
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={disabled}
           required
@@ -69,77 +63,26 @@ function PasswordField({
   );
 }
 
-function TextField({
-  id,
-  label,
-  value,
-  onChange,
-  placeholder,
-  maxLength,
-  disabled,
-  autoComplete,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  maxLength: number;
-  disabled: boolean;
-  autoComplete?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label className="text-sm font-semibold text-muted" htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={id}
-        type="text"
-        autoComplete={autoComplete ?? "off"}
-        className={inputClass}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        maxLength={maxLength}
-        disabled={disabled}
-        required
-      />
-    </div>
-  );
-}
-
 /**
- * Вход по телефону и паролю или регистрация в выбранной роли.
- * Водитель при регистрации дополнительно указывает автомобиль. Без SMS и переходов между страницами.
+ * Вход по телефону и паролю в выбранной роли.
+ * Без SMS и переходов между страницами.
  */
 export function LoginFlow({ role, notice }: Props) {
   const router = useRouter();
   const { completeSignIn } = useSession();
-  const [mode, setMode] = useState<Mode>("login");
   const [phone, setPhone] = useState("+7 ");
-  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const registering = mode === "register";
   const isDriver = role === "driver";
 
   useEffect(() => {
     if (!isDriver) void import("@/features/map/RideMap").catch(() => undefined);
   }, [isDriver]);
 
-  const switchMode = (next: Mode) => {
-    if (busy || next === mode) return;
-    setMode(next);
-    setPassword("");
-    setConfirmation("");
-    setError(null);
-  };
-
   const changeRole = () => {
     clearStoredRole();
-    router.replace("/");
+    router.replace("/?switch=true");
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -155,31 +98,11 @@ export function LoginFlow({ role, notice }: Props) {
       setError("Введите пароль");
       return;
     }
-    if (registering) {
-      if (!name.trim()) {
-        setError("Укажите имя");
-        return;
-      }
-      const policyError = passwordPolicyError(password);
-      if (policyError) {
-        setError(policyError);
-        return;
-      }
-      if (password !== confirmation) {
-        setError("Пароли не совпадают");
-        return;
-      }
-    }
 
     setBusy(true);
     try {
-      if (registering) {
-        await api.auth.register({ phone: normalized, name: name.trim(), password, role });
-      } else {
-        await api.auth.login({ phone: normalized, password, role });
-      }
+      await api.auth.login({ phone: normalized, password, role });
       setPassword("");
-      setConfirmation("");
       // Контрольная проверка сессии через тот же транспорт, которым пользуется приложение.
       const { user } = await api.auth.me();
       if (!user) {
@@ -192,25 +115,18 @@ export function LoginFlow({ role, notice }: Props) {
       router.replace(homePathForRole(isAppRole(user.role) ? user.role : role));
     } catch (cause) {
       setPassword("");
-      setConfirmation("");
       setError(
         cause instanceof ApiError
           ? cause.message
-          : registering
-            ? "Не удалось зарегистрироваться. Попробуйте ещё раз."
-            : "Не удалось войти. Попробуйте ещё раз.",
+          : "Не удалось войти. Попробуйте ещё раз.",
       );
     } finally {
       setBusy(false);
     }
   };
 
-  const heading = registering
-    ? isDriver ? "Регистрация водителя" : "Создайте аккаунт"
-    : isDriver ? "Вход для водителей" : "С возвращением!";
-  const hint = registering
-    ? isDriver ? "Укажите имя, телефон и пароль. Автомобиль и документы добавите в анкете после входа." : "Укажите имя, номер телефона и пароль."
-    : "Войдите по номеру телефона и паролю.";
+  const heading = isDriver ? "Вход для водителей" : "С возвращением!";
+  const hint = "Войдите по номеру телефона и паролю.";
 
   return (
     <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
@@ -232,7 +148,7 @@ export function LoginFlow({ role, notice }: Props) {
             <button
               type="button"
               id="auth-change-role"
-              onClick={() => { disableMaxAutoLogin(); changeRole(); }}
+              onClick={changeRole}
               disabled={busy}
               className="text-xs font-bold text-[#21201F] underline underline-offset-4 disabled:opacity-50"
             >
@@ -246,47 +162,12 @@ export function LoginFlow({ role, notice }: Props) {
         ) : null}
 
         <GlassCard className="p-5 sm:p-6">
-          <div aria-label={registering ? "Регистрация" : "Вход в аккаунт"}>
-            <div className="flex gap-1 rounded-2xl border border-black/[0.04] bg-[#F2F3F5] p-1" role="tablist" aria-label="Способ входа">
-              {(["login", "register"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  id={`auth-tab-${tab}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === tab}
-                  aria-controls="auth-form-panel"
-                  disabled={busy}
-                  onClick={() => switchMode(tab)}
-                  className={`relative min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
-                    mode === tab
-                      ? "bg-white text-[#21201F] shadow-[0_2px_8px_rgba(20,21,23,0.08)]"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {tab === "login" ? "Вход" : "Регистрация"}
-                </button>
-              ))}
-            </div>
-
-            <div id="auth-form-panel" role="tabpanel" aria-labelledby={`auth-tab-${mode}`} className="mt-6">
+          <div aria-label="Вход в аккаунт">
+            <div id="auth-form-panel" className="mt-0">
               <h1 className="text-2xl font-bold leading-tight">{heading}</h1>
               <p className="mt-1 text-sm text-muted">{hint}</p>
 
               <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4" aria-busy={busy}>
-                {registering ? (
-                  <TextField
-                    id="auth-name"
-                    label="Ваше имя"
-                    value={name}
-                    onChange={setName}
-                    placeholder="Как к вам обращаться?"
-                    maxLength={60}
-                    disabled={busy}
-                    autoComplete="given-name"
-                  />
-                ) : null}
-
                 <div className="flex flex-col gap-2">
                   <label className="text-sm font-semibold text-muted" htmlFor="login-phone">Номер телефона</label>
                   <input
@@ -305,43 +186,19 @@ export function LoginFlow({ role, notice }: Props) {
                 </div>
 
                 <PasswordField
-                  key={`${mode}-password`}
                   id="auth-password"
                   label="Пароль"
                   value={password}
                   onChange={setPassword}
-                  registration={registering}
                   disabled={busy}
                 />
-                {registering ? (
-                  <>
-                    <p className="-mt-2 text-xs text-muted">От 8 до 128 символов. Используйте пароль, который не применяете на других сайтах.</p>
-                    <PasswordField
-                      id="auth-password-confirm"
-                      label="Повторите пароль"
-                      value={confirmation}
-                      onChange={setConfirmation}
-                      registration
-                      disabled={busy}
-                    />
-                    {confirmation && password !== confirmation ? <p className="text-xs text-[#21201F]" role="status">Пароли не совпадают</p> : null}
-                  </>
-                ) : null}
 
                 {error ? <ErrorBanner message={error} /> : null}
                 <Button type="submit" variant="primary" loading={busy} className="!rounded-2xl">
-                  {registering ? "Зарегистрироваться" : "Войти"}
+                  Войти
                 </Button>
               </form>
             </div>
-
-            <p className="mt-6 text-center text-sm text-muted">
-              {registering ? "Уже есть аккаунт?" : "Нет аккаунта?"}{" "}
-              <button type="button" disabled={busy} onClick={() => switchMode(registering ? "login" : "register")} className="font-bold text-[#21201F] underline underline-offset-4 disabled:opacity-50">
-                {registering ? "Войти" : "Зарегистрироваться"}
-              </button>
-            </p>
-            {registering ? <p className="mt-2 text-center text-xs text-muted">Номер телефона используется как логин. SMS-подтверждение не требуется.</p> : null}
           </div>
         </GlassCard>
       </div>
