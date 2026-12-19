@@ -248,8 +248,8 @@ export default function HomePage() {
     <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
-      {/* Карта */}
-      <div className="absolute inset-0">
+      {/* Карта в собственном слое, чтобы её маркеры и контролы не перекрывали кнопки */}
+      <div className="absolute inset-0 z-0">
         <RideMap
           center={DEFAULT_CENTER}
           provider={user.navigator}
