@@ -13,6 +13,7 @@ import { isPasswordBreached } from "./password-breach";
 import { consumeLoginAttempt, consumeRegistrationAttempt, resetAuthAttempts } from "./auth-throttle";
 import { newId } from "./ids";
 import { isUniqueViolation } from "./db-errors";
+import { ensureSchemaCompat } from "./schema-compat";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 дней вместо 30
 
@@ -291,6 +292,7 @@ export async function signInWithMax(maxUserId: string, role?: AccountRole, name?
 export async function resolveSession(): Promise<{ user: User; source: TokenSource } | null> {
   const candidates = await readTokenCandidates();
   if (candidates.length === 0) return null;
+  await ensureSchemaCompat();
   const hashes = candidates.map((candidate) => sha256(candidate.token));
   const sessionRows = await db.select().from(sessions).where(inArray(sessions.tokenHash, hashes));
   const now = new Date();
