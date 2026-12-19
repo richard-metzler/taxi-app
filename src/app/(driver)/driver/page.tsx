@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api, ApiError } from "@/shared/api";
+import { clearStoredRole } from "@/shared/role";
 import { useRequireAuth } from "@/shared/session";
 import { driverStatusText, type AvailableOrderView } from "@/shared/driver-types";
 import { formatMoney } from "@/shared/types";
@@ -28,6 +29,12 @@ const DEFAULT_CENTER: LatLng = { latitude: 56.4846, longitude: 84.9476 };
 export default function DriverHomePage() {
   const router = useRouter();
   const { user } = useRequireAuth();
+
+  // Возврат к выбору роли с водительских экранов: сессия сохраняется.
+  const switchRole = () => {
+    clearStoredRole();
+    router.push("/?switch=true");
+  };
   const { state, available, error, reload } = useDriverDashboard();
   const { position: geoPosition, locate } = useGeolocation();
   const isOnline = state?.driver.isOnline ?? false;
@@ -255,15 +262,20 @@ export default function DriverHomePage() {
 
   if (!state.driver.isApproved) {
     return (
-      <main className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden p-6">
+      <main className="relative flex min-h-dvh w-full flex-col overflow-hidden">
         <TuberBackdrop />
-        <GlassCard className="relative z-10 w-full max-w-md p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F2C200]/60 bg-[#FFF7D6] text-3xl">
-            ⏳
-          </div>
-          <h1 className="mb-2 text-2xl font-black text-ink">Анкета на модерации</h1>
-          <p className="text-sm text-muted">Мы проверяем ваши документы. Обычно это занимает до 24 часов.</p>
-        </GlassCard>
+        <div className="relative z-10">
+          <TuberHeader onBack={switchRole} onProfile={() => router.push("/driver/settings")} />
+        </div>
+        <div className="relative z-10 flex flex-1 items-center justify-center p-6">
+          <GlassCard className="w-full max-w-md p-8 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F2C200]/60 bg-[#FFF7D6] text-3xl">
+              ⏳
+            </div>
+            <h1 className="mb-2 text-2xl font-black text-ink">Анкета на модерации</h1>
+            <p className="text-sm text-muted">Мы проверяем ваши документы. Обычно это занимает до 24 часов.</p>
+          </GlassCard>
+        </div>
       </main>
     );
   }
@@ -312,7 +324,7 @@ export default function DriverHomePage() {
 
       {/* Шапка «‹ Back / рядом / профиль» */}
       <div className="relative z-10">
-        <TuberHeader onBack={() => router.back()} onProfile={() => router.push("/driver/settings")} />
+        <TuberHeader onBack={switchRole} onProfile={() => router.push("/driver/settings")} />
 
         {/* Индикатор статуса и плашка заработка */}
         <div className="mt-5 flex items-start justify-between gap-3 px-5">

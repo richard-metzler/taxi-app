@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { api } from "@/shared/api";
+import { clearStoredRole } from "@/shared/role";
 
 /** Сжатие изображения до data URL, чтобы не переполнить память сервера и конверт RPC. */
 const compressImage = async (file: File): Promise<string> => {
@@ -36,6 +38,7 @@ const FILE_INPUT =
 
 /** Анкета водителя: светлая форма, жёлтая CTA и 3D-машина. */
 export function DriverSetup({ onComplete }: { onComplete: () => void }) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
@@ -48,6 +51,12 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Возврат к выбору роли: сессия сохраняется, роль меняется на главном экране.
+  const switchRole = () => {
+    clearStoredRole();
+    router.push("/?switch=true");
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -98,7 +107,7 @@ export function DriverSetup({ onComplete }: { onComplete: () => void }) {
       <TaxiArt view="front" className="pointer-events-none absolute -bottom-6 left-1/2 z-0 h-52 w-80 -translate-x-1/2 opacity-25" />
 
       <div className="relative z-10 flex flex-1 flex-col">
-        <TuberHeader onBack={undefined} onProfile={undefined} />
+        <TuberHeader onBack={switchRole} />
 
         <div className="flex flex-1 flex-col px-4 pb-6 pt-5">
           <GlassCard className="p-6">

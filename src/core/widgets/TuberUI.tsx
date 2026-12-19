@@ -56,17 +56,19 @@ export function TuberHeader({
       </span>
       <div className="relative z-30 flex shrink-0 items-center gap-2">
         {actions}
-        <button
-          type="button"
-          aria-label="Профиль"
-          onClick={onProfile}
-          className="relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <circle cx="12" cy="7.5" r="3.2" />
-            <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" strokeLinecap="round" />
-          </svg>
-        </button>
+        {onProfile ? (
+          <button
+            type="button"
+            aria-label="Профиль"
+            onClick={onProfile}
+            className="relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <circle cx="12" cy="7.5" r="3.2" />
+              <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" strokeLinecap="round" />
+            </svg>
+          </button>
+        ) : null}
       </div>
     </header>
   );
