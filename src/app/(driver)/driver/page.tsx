@@ -29,9 +29,11 @@ export default function DriverHomePage() {
   const router = useRouter();
   const { user } = useRequireAuth();
   const { state, available, error, reload } = useDriverDashboard();
-  const geo = useGeolocation();
+  const { position: geoPosition, locate } = useGeolocation();
   const isOnline = state?.driver.isOnline ?? false;
   const tracking = useDriverLocation(isOnline);
+  // Позиция для карты: на линии её ведёт watchPosition, без линии — разовая геолокация.
+  const userPosition = tracking.position ?? geoPosition;
 
   const [busy, setBusy] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export default function DriverHomePage() {
   const [todayEarnings, setTodayEarnings] = useState(0);
   const previousOrderId = useRef<string | null>(null);
   const centered = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const sheetStartY = useRef<number | null>(null);
 
   const [incomingOrder, setIncomingOrder] = useState<AvailableOrderView | null>(null);
@@ -104,14 +107,21 @@ export default function DriverHomePage() {
     previousOrderId.current = id;
   }, [currentOrder?.id]);
 
+  // Первичное определение местоположения — как на экране пассажира:
+  // карта центрируется по геолокации ещё до выхода на линию.
+  useEffect(() => {
+    if (!user) return;
+    void locate();
+  }, [user, locate]);
+
   // Первое определение позиции — центрируем карту.
   useEffect(() => {
-    if (tracking.position && !centered.current) {
-      const point = tracking.position;
+    if (userPosition && !centered.current) {
+      const point = userPosition;
       centered.current = true;
       void Promise.resolve().then(() => setFlyTo({ point, nonce: Date.now() }));
     }
-  }, [tracking.position]);
+  }, [userPosition]);
 
   const fail = (cause: unknown, fallback: string) =>
     setActionError(cause instanceof ApiError ? cause.message : fallback);
@@ -121,7 +131,7 @@ export default function DriverHomePage() {
     setActionError(null);
     setNotice(null);
     try {
-      const point = await geo.locate();
+      const point = await locate();
       if (!point) {
         setActionError("Не удалось определить местоположение. Разрешите доступ к геолокации и повторите.");
         return;
@@ -291,9 +301,11 @@ export default function DriverHomePage() {
           pickup={mapPickup}
           destination={mapDestination}
           route={currentOrder?.routeGeometry ?? null}
-          userLocation={tracking.position}
+          userLocation={userPosition}
           fitKey={fitKey}
           layoutKey={collapsed}
+          panelRef={panelRef}
+          collapsed={collapsed}
           flyTo={flyTo}
         />
       </div>
@@ -328,12 +340,16 @@ export default function DriverHomePage() {
           ) : null}
         </div>
 
-        {tracking.position ? (
+        {userPosition ? (
           <div className="absolute right-5 top-[10rem] z-20">
             <RoundAction
               glyph="◎"
               label="Я здесь"
-              onClick={() => tracking.position && setFlyTo({ point: tracking.position, nonce: Date.now() })}
+              onClick={async () => {
+                // На линии позиция уже свежая из watchPosition; без линии запрашиваем заново.
+                const point = tracking.position ?? (await locate());
+                if (point) setFlyTo({ point, nonce: Date.now() });
+              }}
             />
           </div>
         ) : null}
@@ -395,7 +411,7 @@ export default function DriverHomePage() {
       />
 
       {/* Нижняя белая панель водителя. Содержимое остаётся в DOM при сворачивании. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] mt-auto flex flex-col">
+      <div ref={panelRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] mt-auto flex flex-col">
         <GlassCard className={`pointer-events-auto mx-0 mb-0 flex flex-col overflow-hidden !rounded-t-[24px] !rounded-b-none border-x-0 border-b-0 shadow-[0_-6px_24px_rgba(20,21,23,0.10)] ${collapsed ? "pb-[env(safe-area-inset-bottom)]" : "max-h-[64dvh]"}`}>
           <div
             onPointerDown={onSheetPointerDown}
