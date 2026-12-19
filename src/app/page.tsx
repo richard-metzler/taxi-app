@@ -256,35 +256,35 @@ export default function LandingPage() {
 
   // Онбординг (если пользователя нет в базе)
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       <div className="relative z-10 flex flex-1 flex-col px-6 pb-14 pt-12">
         {/* Крупный логотип «рядом» */}
         <div className="flex flex-col items-center">
-          <BrandMark className="h-20 w-20 drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]" />
+          <BrandMark className="h-20 w-20 drop-shadow-[0_8px_18px_rgba(20,21,23,0.12)]" />
           <h1 className="mt-2 text-[46px] font-black leading-none tracking-tight">рядом</h1>
-          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.28em] text-[#c4dfe6]">
+          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.28em] text-[#21201F]">
             такси на связи
           </p>
         </div>
 
         <GlassCard className="mt-10 p-6">
-          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#c4dfe6]" aria-hidden="true" />
+          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#FFDB4D]" aria-hidden="true" />
           <h2 className="mt-4 text-[26px] font-bold leading-tight">Давай знакомиться</h2>
-          <p className="mt-2 text-sm leading-snug text-white/85">
+          <p className="mt-2 text-sm leading-snug text-muted">
             Как тебя зовут? Это имя будут видеть водители.
           </p>
           {autoLoginError ? (
-            <p className="mt-3 rounded-xl border border-[#66a5ad]/35 bg-[#66a5ad]/10 px-3 py-2 text-xs font-semibold text-[#c4dfe6]" role="status">
+            <p className="mt-3 rounded-xl border border-[#D93025]/20 bg-[#FDECEA] px-3 py-2 text-xs font-semibold text-[#B3261E]" role="status">
               Автовход не сработал: {autoLoginError}
             </p>
           ) : null}
-          {idHint ? <p className="mt-2 text-xs font-medium text-[#c4dfe6]">MAX ID: {idHint}</p> : null}
+          {idHint ? <p className="mt-2 text-xs font-medium text-[#21201F]">MAX ID: {idHint}</p> : null}
 
           <form onSubmit={handleOnboard} className="mt-6 flex flex-col gap-4">
             {error ? (
-              <div className="rounded-2xl border border-[#66a5ad]/55 bg-[#003b46]/55 px-4 py-3 text-sm text-[#c4dfe6]" role="alert">
+              <div className="rounded-2xl border border-[#D93025]/20 bg-[#FDECEA] px-4 py-3 text-sm text-[#B3261E]" role="alert">
                 {error}
               </div>
             ) : null}
@@ -297,13 +297,13 @@ export default function LandingPage() {
                 if (e.key === "Enter") { e.preventDefault(); handleOnboard(); }
               }}
               aria-label="Ваше имя"
-              className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-4 text-center text-lg text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad] focus:bg-white/15"
+              className="w-full rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-4 py-4 text-center text-lg text-ink outline-none transition placeholder:text-[#9B9B9B] focus:border-[#F2C200] focus:bg-white focus:ring-2 focus:ring-[#FFDB4D]/30"
             />
             <button
               type="button"
               onClick={() => handleOnboard()}
               disabled={isSubmitting}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#c4dfe6] px-5 py-4 text-base font-bold text-[#003b46] shadow-[0_12px_30px_rgba(102,165,173,0.28)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FFDB4D] px-5 py-4 text-base font-bold text-[#21201F] shadow-[0_4px_12px_rgba(20,21,23,0.10)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? <Spinner className="h-5 w-5" /> : null}
               Продолжить
@@ -312,16 +312,16 @@ export default function LandingPage() {
         </GlassCard>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm">
-          <Link href="/login" className="font-bold text-[#c4dfe6] underline underline-offset-4">
+          <Link href="/login" className="font-bold text-[#21201F] underline underline-offset-4">
             Войти по телефону и паролю
           </Link>
-          <span className="text-white/30" aria-hidden="true">·</span>
-          <Link href="/login?role=driver" className="font-bold text-[#c4dfe6] underline underline-offset-4">
+          <span className="text-[#C7C7CC]" aria-hidden="true">·</span>
+          <Link href="/login?role=driver" className="font-bold text-[#21201F] underline underline-offset-4">
             Я водитель
           </Link>
         </div>
 
-        <p className="mt-auto pt-8 text-center text-xs leading-snug text-white/85">
+        <p className="mt-auto pt-8 text-center text-xs leading-snug text-muted">
           Продолжая, вы соглашаетесь с правилами сервиса
         </p>
       </div>

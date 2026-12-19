@@ -1,17 +1,11 @@
-import Image from "next/image";
+import { BrandMark } from "./BrandMark";
 
-/** Стартовый экран: логотип «РЯДОМ» на фоне палитры приложения. */
+/** Стартовый экран: фирменный знак на жёлтом фоне в духе Яндекс Такси. */
 export function SplashScreen({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#003b46] ${className}`}>
-      <Image
-        src="/images/splash.png"
-        alt="Рядом — такси"
-        width={850}
-        height={900}
-        priority
-        className="h-full max-h-dvh w-auto max-w-full object-contain"
-      />
+    <div className={`flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#FFDB4D] ${className}`}>
+      <BrandMark className="h-24 w-24 drop-shadow-[0_10px_22px_rgba(20,21,23,0.18)]" />
+      <span className="mt-3 text-3xl font-black tracking-tight text-[#21201F]">рядом</span>
     </div>
   );
 }

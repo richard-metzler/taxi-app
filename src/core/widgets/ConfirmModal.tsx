@@ -48,16 +48,16 @@ export function ConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-[#003b46]/80 px-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="neo w-full max-w-sm rounded-[32px] p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-[#66a5ad]/50" aria-hidden="true" />
+    <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/35 px-4 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-[0_16px_48px_rgba(20,21,23,0.22)] animate-in zoom-in-95 duration-200">
+        <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-[#21201F]/10" aria-hidden="true" />
         <h2 className="mb-2 text-center text-xl font-bold text-ink">{title}</h2>
         <p className="mb-6 text-center text-sm text-muted">{message}</p>
 
         <div className="flex gap-3">
           <button
             onClick={() => closeRef.current()}
-            className="neo-btn flex h-12 flex-1 items-center justify-center rounded-2xl text-base font-semibold text-ink"
+            className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-[#F2F3F5] text-base font-semibold text-ink transition active:scale-[0.99]"
           >
             {cancelText}
           </button>
@@ -68,8 +68,8 @@ export function ConfirmModal({
             }}
             className={
               isDestructive
-                ? "flex h-12 flex-1 items-center justify-center rounded-2xl border border-[#66a5ad]/70 bg-[#003b46]/60 text-base font-semibold text-ink"
-                : "neo-btn-primary flex h-12 flex-1 items-center justify-center rounded-2xl text-base font-semibold"
+                ? "flex h-12 flex-1 items-center justify-center rounded-2xl border border-[#D93025]/20 bg-[#FDECEA] text-base font-semibold text-[#B3261E]"
+                : "flex h-12 flex-1 items-center justify-center rounded-2xl bg-[#FFDB4D] text-base font-semibold text-[#21201F] transition active:scale-[0.99]"
             }
           >
             {confirmText}

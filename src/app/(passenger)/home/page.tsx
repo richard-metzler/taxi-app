@@ -22,10 +22,10 @@ const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
 const DEFAULT_CENTER: LatLng = { latitude: 56.4846, longitude: 84.9476 };
 const CATEGORIES = ["ТАКСИ", "ДОСТАВКА"];
 
-/** Круглая кнопка над картой: акцентная рамка и свечение палитры. */
+/** Круглая кнопка над картой: белая поверхность с мягкой тенью. */
 const ROUND_GLOW = {
-  border: "1.5px solid #66a5ad",
-  boxShadow: "0 0 18px rgba(102,165,173,0.55), inset 0 0 12px rgba(102,165,173,0.18)",
+  border: "1px solid rgba(33,32,31,0.06)",
+  boxShadow: "0 4px 14px rgba(20,21,23,0.12)",
 };
 
 export default function HomePage() {
@@ -245,7 +245,7 @@ export default function HomePage() {
   const panelTitle = estimate ? "Маршрут готов" : "Куда поедем?";
 
   return (
-    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
+    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       {/* Карта */}
@@ -266,48 +266,31 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Тонировка карты под тёмную палитру приложения */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        aria-hidden="true"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(0,59,70,0.94) 0%, rgba(0,59,70,0.45) 22%, rgba(0,59,70,0.18) 48%, rgba(0,59,70,0.72) 100%)",
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%]"
-        aria-hidden="true"
-        style={{
-          background: "radial-gradient(ellipse at 50% 100%, rgba(102,165,173,0.55) 0%, rgba(7,87,91,0.32) 45%, rgba(0,59,70,0) 78%)",
-        }}
-      />
-
       <TuberHeader
         onBack={() => router.push("/home")}
         onProfile={() => router.push("/settings")}
         brand="рядом"
       />
 
-      {/* Верхний ряд над картой: назад, свободные машины и геолокация. */}
-      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+16px)] z-[1000] flex items-center gap-2 px-6">
+      {/* Верхний ряд над картой под шапкой: назад, свободные машины и геолокация. */}
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-[1000] flex items-center gap-2 px-4">
         <button
           type="button"
           aria-label="Назад к адресам"
           onClick={() => { setEstimate(null); setSelectedTariffId(null); setCategory("ТАКСИ"); }}
-          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-xl text-white backdrop-blur-2xl"
+          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-xl text-ink"
           style={ROUND_GLOW}
         >
           ‹
         </button>
 
         {availableDrivers !== null && (
-          <div className="flex shrink-0 items-center gap-2 rounded-full border border-[#66a5ad]/35 bg-[#07575b]/70 px-3 py-1.5 backdrop-blur-2xl">
+          <div className="flex shrink-0 items-center gap-2 rounded-full border border-black/[0.06] bg-white px-3 py-1.5 shadow-[0_4px_14px_rgba(20,21,23,0.12)]">
             <span
-              className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-[#66a5ad]" : "bg-[#c4dfe6]/40"}`}
+              className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-[#1E9E5A]" : "bg-[#D9D9DE]"}`}
               aria-hidden="true"
             />
-            {availableDrivers > 0 ? <span className="text-sm font-bold text-white">{availableDrivers}</span> : null}
+            {availableDrivers > 0 ? <span className="text-sm font-bold text-ink">{availableDrivers}</span> : null}
           </div>
         )}
 
@@ -315,36 +298,36 @@ export default function HomePage() {
           type="button"
           aria-label="Моё местоположение"
           onClick={onLocate}
-          className="pointer-events-auto ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-xl text-white backdrop-blur-2xl"
+          className="pointer-events-auto ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-xl text-ink disabled:opacity-50"
           style={ROUND_GLOW}
           disabled={geo.loading}
         >
-          {geo.loading ? <Spinner className="h-5 w-5 text-[#c4dfe6]" /> : "◎"}
+          {geo.loading ? <Spinner className="h-5 w-5 text-[#21201F]" /> : "◎"}
         </button>
       </div>
 
       {/* Ошибка расчёта или заказа — видна независимо от состояния нижней панели */}
       {error ? (
-        <div className="absolute left-4 right-4 top-[148px] z-[1000]">
+        <div className="absolute left-4 right-4 top-[calc(env(safe-area-inset-top)+128px)] z-[1000]">
           <ErrorBanner message={error} />
         </div>
       ) : null}
 
-      {/* Нижняя glass-панель заказа. При редактировании адресов вытягивается вверх. */}
+      {/* Нижняя белая панель заказа. При редактировании адресов вытягивается вверх. */}
       <div
         ref={panelWrapRef}
         className={`pointer-events-none relative z-[1000] mt-auto flex flex-col transition-[max-height] duration-300 ${
           activeInput ? "min-h-[62dvh] max-h-[88dvh]" : sheetCollapsed ? "" : "max-h-[62dvh]"
         }`}
       >
-        <GlassCard className="pointer-events-auto mx-3 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+        <GlassCard className="pointer-events-auto mx-0 mb-0 flex min-h-0 flex-1 flex-col overflow-hidden !rounded-t-[24px] !rounded-b-none border-x-0 border-b-0 shadow-[0_-6px_24px_rgba(20,21,23,0.10)]">
           <div
             onPointerDown={onSheetPointerDown}
             onPointerUp={onSheetPointerUp}
             onPointerCancel={onSheetPointerCancel}
             className="flex touch-pan-x flex-col gap-2 px-5 pt-3 select-none"
           >
-            <div className="mx-auto h-1.5 w-11 rounded-full bg-white/25" aria-hidden="true" />
+            <div className="mx-auto h-1.5 w-11 rounded-full bg-[#21201F]/15" aria-hidden="true" />
             <div className="flex items-center justify-between gap-3 pb-1">
               {sheetCollapsed ? (
                 <button
@@ -355,24 +338,24 @@ export default function HomePage() {
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
                   {collapsedSummary.badge ? (
-                    <span className="shrink-0 rounded-full bg-[#c4dfe6] px-2.5 py-1 text-xs font-bold text-[#003b46]">
+                    <span className="shrink-0 rounded-full bg-[#FFDB4D] px-2.5 py-1 text-xs font-bold text-[#21201F]">
                       {collapsedSummary.badge}
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-bold text-white">{collapsedSummary.title}</span>
+                    <span className="block truncate text-[15px] font-bold text-ink">{collapsedSummary.title}</span>
                     {collapsedSummary.subtitle ? (
-                      <span className="block truncate text-xs text-white/85">{collapsedSummary.subtitle}</span>
+                      <span className="block truncate text-xs text-muted">{collapsedSummary.subtitle}</span>
                     ) : null}
                   </span>
                 </button>
               ) : (
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[17px] font-bold text-white">
+                  <div className="truncate text-[17px] font-bold text-ink">
                     {activeInput ? "Куда поедем?" : panelTitle}
                   </div>
                   {arrivalTime && !activeInput ? (
-                    <div className="text-[12px] text-white/85">прибытие в {arrivalTime}</div>
+                    <div className="text-[12px] text-muted">прибытие в {arrivalTime}</div>
                   ) : null}
                 </div>
               )}
@@ -384,7 +367,7 @@ export default function HomePage() {
                 aria-expanded={activeInput ? true : !sheetCollapsed}
                 aria-controls="home-order-sheet-body"
                 onClick={() => (activeInput ? setActiveInput(null) : setSheetCollapsed(!sheetCollapsed))}
-                className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#c4dfe6]"
+                className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#21201F]"
               >
                 <span>{activeInput ? "Готово" : sheetCollapsed ? "Развернуть" : "Карта"}</span>
                 <svg
@@ -405,7 +388,7 @@ export default function HomePage() {
             className={sheetCollapsed ? "hidden" : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4"}
           >
             {geo.error && !pickup && !estimate && (
-              <div className="flex items-center justify-between rounded-2xl border border-[#66a5ad]/30 bg-[#66a5ad]/10 p-3 text-sm text-[#c4dfe6]">
+              <div className="flex items-center justify-between rounded-2xl border border-[#F2C200]/60 bg-[#FFF7D6] p-3 text-sm text-[#21201F]">
                 <span>Не удалось определить местоположение</span>
                 <button onClick={onLocate} className="font-bold underline">Повторить</button>
               </div>
@@ -415,7 +398,7 @@ export default function HomePage() {
             {activeInput ? (
               <div className="relative z-10 flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
-                  <span className="ml-2 text-xs font-semibold text-white/85">Точка посадки</span>
+                  <span className="ml-2 text-xs font-semibold text-muted">Точка посадки</span>
                   <AddressInput
                     label=""
                     icon="●"
@@ -427,7 +410,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="ml-2 text-xs font-semibold text-white/85">Куда</span>
+                  <span className="ml-2 text-xs font-semibold text-muted">Куда</span>
                   <AddressInput
                     label=""
                     icon="■"
@@ -441,29 +424,29 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => { onLocate(); setActiveInput(null); }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 p-3 text-left active:bg-white/10"
+                  className="flex items-center gap-3 rounded-2xl border border-[#21201F]/10 bg-[#F7F7F8] p-3 text-left active:bg-[#F2F3F5]"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10">📍</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#21201F]/10 bg-[#F2F3F5]">📍</span>
                   <span>
-                    <span className="block font-semibold text-white">Ваше местоположение</span>
-                    <span className="block text-xs text-white/85">Определим по GPS</span>
+                    <span className="block font-semibold text-ink">Ваше местоположение</span>
+                    <span className="block text-xs text-muted">Определим по GPS</span>
                   </span>
                 </button>
               </div>
             ) : (
               /* Адреса: маркеры А/Б палитры и крупный жирный текст */
               <div className="relative flex flex-col">
-                <span className="absolute bottom-7 left-[6px] top-7 w-px bg-white/25" aria-hidden="true" />
+                <span className="absolute bottom-7 left-[6px] top-7 w-px bg-[#21201F]/15" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => setActiveInput("pickup")}
                   className="relative flex items-center gap-3 py-2 text-left"
                 >
-                  <span className="h-[14px] w-[14px] shrink-0 rounded-full bg-[#66a5ad] ring-4 ring-[#66a5ad]/20" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">
+                  <span className="h-[14px] w-[14px] shrink-0 rounded-full bg-[#FFDB4D] ring-4 ring-[#FFDB4D]/25" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-ink">
                     {pickupText || "Адрес отправления"}
                   </span>
-                  <span className="shrink-0 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[13px] font-medium text-white/85">
+                  <span className="shrink-0 rounded-full border border-[#21201F]/10 bg-[#F2F3F5] px-3 py-1.5 text-[13px] font-medium text-muted">
                     Подъезд
                   </span>
                 </button>
@@ -472,12 +455,12 @@ export default function HomePage() {
                   onClick={() => setActiveInput("destination")}
                   className="relative flex items-center gap-3 py-2 text-left"
                 >
-                  <span className="h-[14px] w-[14px] shrink-0 rounded-sm bg-[#c4dfe6] ring-4 ring-[#66a5ad]/20" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">
+                  <span className="h-[14px] w-[14px] shrink-0 rounded-[4px] bg-[#21201F] ring-4 ring-[#21201F]/10" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-[18px] font-bold text-ink">
                     {destinationText || "Куда едем?"}
-                    {estimate ? <span className="font-normal text-white/85"> · {formatDuration(estimate.durationSeconds)}</span> : null}
+                    {estimate ? <span className="font-normal text-muted"> · {formatDuration(estimate.durationSeconds)}</span> : null}
                   </span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-xl font-bold text-white">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#21201F]/10 bg-[#F2F3F5] text-xl font-bold text-ink">
                     +
                   </span>
                 </button>
@@ -485,19 +468,19 @@ export default function HomePage() {
             )}
 
             {/* Категории тарифов */}
-            <div className="flex gap-6 border-b border-white/15">
+            <div className="flex gap-6 border-b border-[#21201F]/10">
               {CATEGORIES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => chooseCategory(c)}
                   className={`relative pb-3 text-[15px] font-bold tracking-wide transition-colors ${
-                    category === c ? "text-[#c4dfe6]" : "text-white/85"
+                    category === c ? "text-[#21201F]" : "text-muted"
                   }`}
                 >
                   {c}
                   {category === c ? (
-                    <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#c4dfe6]" aria-hidden="true" />
+                    <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#FFDB4D]" aria-hidden="true" />
                   ) : null}
                 </button>
               ))}
@@ -505,11 +488,11 @@ export default function HomePage() {
 
             {/* Тарифы */}
             {!estimate ? (
-              <p className="py-3 text-center text-sm text-white/85">
+              <p className="py-3 text-center text-sm text-muted">
                 Укажите адреса и нажмите «Построить маршрут», чтобы увидеть тарифы
               </p>
             ) : visibleTariffs.length === 0 ? (
-              <p className="py-3 text-center text-sm text-white/85">Для этой категории тарифов пока нет предложений</p>
+              <p className="py-3 text-center text-sm text-muted">Для этой категории тарифов пока нет предложений</p>
             ) : (
               <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
                 {visibleTariffs.map((t) => {
@@ -519,10 +502,10 @@ export default function HomePage() {
                       key={t.id}
                       type="button"
                       onClick={() => setSelectedTariffId(t.id)}
-                      className={`flex min-w-[134px] flex-col items-start gap-1 rounded-[22px] border p-3 text-left backdrop-blur-xl transition-all ${
+                      className={`flex min-w-[134px] flex-col items-start gap-1 rounded-[22px] border p-3 text-left transition-all ${
                         selected
-                          ? "border-[#66a5ad] bg-[#66a5ad]/10 shadow-[0_0_20px_rgba(102,165,173,0.18)]"
-                          : "border-white/20 bg-white/10"
+                          ? "border-[#F2C200] bg-[#FFF7D6] shadow-[0_4px_14px_rgba(20,21,23,0.10)]"
+                          : "border-[#21201F]/10 bg-[#F2F3F5]"
                       }`}
                     >
                       <span className="relative h-12 w-24 self-center">
@@ -531,16 +514,16 @@ export default function HomePage() {
                           alt=""
                           fill
                           unoptimized
-                          className="object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.4)]"
+                          className="object-contain drop-shadow-[0_8px_16px_rgba(20,21,23,0.18)]"
                           draggable={false}
                           aria-hidden="true"
                         />
                       </span>
-                      <span className="rounded-full bg-[#c4dfe6] px-2.5 py-0.5 text-xs font-bold text-[#003b46]">
+                      <span className="rounded-full bg-[#FFDB4D] px-2.5 py-0.5 text-xs font-bold text-[#21201F]">
                         {formatDuration(t.pickupEtaSeconds)}
                       </span>
-                      <span className="mt-0.5 text-sm font-semibold text-white/90">{t.name}</span>
-                      <span className="text-xl font-bold text-white">
+                      <span className="mt-0.5 text-sm font-semibold text-muted">{t.name}</span>
+                      <span className="text-xl font-bold text-ink">
                         {selected ? "⚡ " : ""}
                         {formatMoney(t.price)}
                       </span>
@@ -554,7 +537,7 @@ export default function HomePage() {
 
         {/* Нижняя панель действий */}
         {sheetCollapsed ? null : (
-          <GlassCard className="pointer-events-auto mx-3 mb-3 flex items-center gap-3 p-3">
+          <GlassCard className="pointer-events-auto mx-0 mb-0 flex items-center gap-3 border-x-0 border-b-0 border-t border-black/[0.06] !rounded-none px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-none">
             <BrandMark className="h-12 w-12 shrink-0" />
             <button
               type="button"
@@ -566,7 +549,7 @@ export default function HomePage() {
                   ? category !== "ТАКСИ" || !selectedTariff
                   : !pickup || !destination || estimating || category !== "ТАКСИ")
               }
-              className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[25px] bg-[#c4dfe6] text-[17px] font-bold text-[#003b46] shadow-[0_8px_24px_rgba(102,165,173,0.35)] transition active:scale-[0.99] disabled:opacity-50"
+              className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#FFDB4D] text-[17px] font-bold text-[#21201F] shadow-[0_4px_12px_rgba(20,21,23,0.10)] transition active:scale-[0.99] disabled:opacity-50"
             >
               {estimate ? (ordering ? <Spinner className="h-5 w-5" /> : null) : estimating ? <Spinner className="h-5 w-5" /> : null}
               {category !== "ТАКСИ" ? "Доставка скоро" : estimate ? "Заказать" : "Построить маршрут"}
@@ -576,7 +559,7 @@ export default function HomePage() {
               aria-label="Детали заказа"
               disabled={activeInput !== null || !estimate}
               onClick={() => setDetailsOpen(true)}
-              className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-2xl disabled:opacity-40"
+              className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#F2F3F5] text-ink disabled:opacity-40"
               style={ROUND_GLOW}
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">

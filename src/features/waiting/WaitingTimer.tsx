@@ -29,24 +29,24 @@ export function WaitingTimer({ arrivedAt, serverNow, active = true, size = "md" 
       data-testid="waiting-timer"
     >
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(196,223,230,0.18)" strokeWidth="3.5" />
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(33,32,31,0.10)" strokeWidth="3.5" />
         <circle
           cx="50"
           cy="50"
           r={radius}
           fill="none"
-          stroke="#66a5ad"
+          stroke="#F2C200"
           strokeWidth="3.5"
           strokeLinecap="round"
           strokeDasharray={`${circumference * progress} ${circumference}`}
-          style={{ filter: "drop-shadow(0 0 6px rgba(102,165,173,0.75))" }}
+          
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`${valueClass} font-black leading-none tabular-nums text-[#c4dfe6]`}>
+        <span className={`${valueClass} font-black leading-none tabular-nums text-[#21201F]`}>
           {formatWaitingTime(remainingMs)}
         </span>
-        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#c4dfe6]/90">
+        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#6B6B6B]">
           {expired ? "вышло" : "ожидание"}
         </span>
       </div>
@@ -59,14 +59,14 @@ export function WaitingCountdownPill({ arrivedAt, serverNow, active = true }: Om
   const remainingMs = useWaitingCountdown(arrivedAt, serverNow, active);
   return (
     <span
-      className="inline-flex items-center gap-2 rounded-full border border-[#66a5ad]/55 bg-[#07575b]/80 px-3 py-1.5 text-sm font-bold tabular-nums text-[#c4dfe6] backdrop-blur-xl"
+      className="inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white px-3 py-1.5 text-sm font-bold tabular-nums text-ink shadow-[0_3px_12px_rgba(20,21,23,0.10)]"
       role="timer"
       aria-label={`Бесплатное ожидание: ${formatWaitingTime(remainingMs)}`}
       data-testid="waiting-countdown"
     >
-      <span className="h-2 w-2 rounded-full bg-[#66a5ad]" aria-hidden="true" />
+      <span className="h-2 w-2 rounded-full bg-[#FFDB4D]" aria-hidden="true" />
       Бесплатное ожидание
-      <span className="text-[#c4dfe6]">{formatWaitingTime(remainingMs)}</span>
+      <span className="text-[#21201F]">{formatWaitingTime(remainingMs)}</span>
     </span>
   );
 }

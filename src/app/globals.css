@@ -2,34 +2,35 @@
 @import "leaflet/dist/leaflet.css";
 
 /*
- * Палитра приложения:
- *   #003b46 — фон и глубокие подложки;
- *   #07575b — поверхности и карточки;
- *   #66a5ad — акценты, рамки, свечение и крупные плашки;
- *   #c4dfe6 — основной текст и фон светлых кнопок.
- * Для мелкого текста используется #c4dfe6 (контраст к #07575b ≈ 6:1);
- * #66a5ad оставлен для рамок, линий, иконок и крупных акцентов.
- * --color-white переопределён на светлый оттенок палитры, чтобы старые
- * классы text-white / border-white/20 не выбивались из темы.
+ * Палитра в духе Яндекс Такси:
+ *   #F2F3F5 — светлый фон приложения;
+ *   #FFFFFF — карточки, панели и поверхности;
+ *   #FFDB4D / #F2C200 — фирменный жёлтый акцент и основные кнопки;
+ *   #21201F — основной текст и иконки;
+ *   #6B6B6B / #9B9B9B — вторичный текст и подсказки;
+ *   #2F7CF6 — маршрут и геометки на карте;
+ *   #D93025 — ошибки и деструктивные действия.
+ * Для мелкого текста на светлом фоне используется #21201F или #6B6B6B,
+ * жёлтый оставлен для кнопок, плашек, подложек и крупных акцентов.
  */
 @theme {
-  --color-bg: #003b46;
-  --color-card: #07575b;
-  --color-surface: #07575b;
-  --color-accent: #66a5ad;
-  --color-ink: #c4dfe6;
-  --color-white: #c4dfe6;
-  --color-success: #c4dfe6;
-  --color-danger: #c4dfe6;
-  --color-muted: rgba(196, 223, 230, 0.82);
-  --color-border: rgba(102, 165, 173, 0.38);
-  --color-border-strong: rgba(102, 165, 173, 0.68);
+  --color-bg: #f2f3f5;
+  --color-card: #ffffff;
+  --color-surface: #ffffff;
+  --color-accent: #ffdb4d;
+  --color-ink: #21201f;
+  --color-white: #ffffff;
+  --color-success: #1e9e5a;
+  --color-danger: #d93025;
+  --color-muted: #6b6b6b;
+  --color-border: rgba(33, 32, 31, 0.1);
+  --color-border-strong: rgba(33, 32, 31, 0.2);
 
-  /* Мягкие тёмные тени с лёгким акцентным бликом. */
-  --shadow-neo: 7px 7px 16px rgba(0, 20, 24, 0.5), -6px -6px 16px rgba(102, 165, 173, 0.1);
-  --shadow-neo-sm: 4px 4px 10px rgba(0, 20, 24, 0.45), -3px -3px 10px rgba(102, 165, 173, 0.08);
-  --shadow-neo-inset: inset 5px 5px 10px rgba(0, 20, 24, 0.55), inset -4px -4px 10px rgba(102, 165, 173, 0.08);
-  --shadow-neo-inset-sm: inset 3px 3px 6px rgba(0, 20, 24, 0.5), inset -2px -2px 6px rgba(102, 165, 173, 0.07);
+  /* Мягкие тени светлой темы. */
+  --shadow-neo: 0 8px 28px rgba(20, 21, 23, 0.12), 0 1px 2px rgba(20, 21, 23, 0.04);
+  --shadow-neo-sm: 0 4px 14px rgba(20, 21, 23, 0.08), 0 1px 2px rgba(20, 21, 23, 0.04);
+  --shadow-neo-inset: inset 0 0 0 1px rgba(33, 32, 31, 0.05), 0 1px 3px rgba(20, 21, 23, 0.04);
+  --shadow-neo-inset-sm: inset 0 0 0 1px rgba(33, 32, 31, 0.07);
 }
 
 html,
@@ -50,10 +51,10 @@ body {
 
 ::selection {
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: var(--color-ink);
 }
 
-/* Неоморфные элементы */
+/* Карточки, поля и кнопки светлой темы */
 .neo {
   background: var(--color-card);
   border-radius: 1.25rem;
@@ -65,7 +66,7 @@ body {
   box-shadow: var(--shadow-neo-sm);
 }
 .neo-inset {
-  background: rgba(0, 59, 70, 0.42);
+  background: #f7f7f8;
   border-radius: 1rem;
   box-shadow: var(--shadow-neo-inset);
 }
@@ -73,6 +74,7 @@ body {
   background: var(--color-card);
   border-radius: 1rem;
   box-shadow: var(--shadow-neo-sm);
+  border: 1px solid rgba(33, 32, 31, 0.06);
   transition:
     box-shadow 0.15s ease,
     transform 0.15s ease,
@@ -80,7 +82,7 @@ body {
   user-select: none;
 }
 .neo-btn:active:not(:disabled) {
-  box-shadow: var(--shadow-neo-inset-sm);
+  background: #f2f3f5;
   transform: translateY(1px);
 }
 .neo-btn:disabled {
@@ -88,12 +90,12 @@ body {
   cursor: not-allowed;
 }
 .neo-btn-primary {
-  background: #c4dfe6;
-  color: #003b46;
+  background: var(--color-accent);
+  color: var(--color-ink);
   border-radius: 1rem;
   box-shadow:
-    0 10px 24px rgba(0, 20, 24, 0.32),
-    0 0 0 1px rgba(102, 165, 173, 0.55);
+    0 4px 12px rgba(20, 21, 23, 0.1),
+    0 0 0 1px rgba(33, 32, 31, 0.04);
   transition:
     box-shadow 0.15s ease,
     transform 0.15s ease,
@@ -102,10 +104,8 @@ body {
 }
 .neo-btn-primary:active:not(:disabled) {
   transform: translateY(1px);
-  background: #b4d5dd;
-  box-shadow:
-    0 4px 12px rgba(0, 20, 24, 0.35),
-    0 0 0 1px rgba(102, 165, 173, 0.7);
+  background: #f5cf3d;
+  box-shadow: 0 2px 6px rgba(20, 21, 23, 0.12);
 }
 .neo-btn-primary:disabled {
   opacity: 0.5;
@@ -116,40 +116,39 @@ body {
   color: inherit;
 }
 .neo-input {
-  background: rgba(0, 59, 70, 0.48);
+  background: #ffffff;
+  border: 1px solid rgba(33, 32, 31, 0.14);
   border-radius: 1rem;
-  box-shadow: var(--shadow-neo-inset-sm);
+  box-shadow: none;
   outline: none;
   color: var(--color-ink);
 }
 .neo-input::placeholder {
-  color: rgba(196, 223, 230, 0.78);
+  color: #9b9b9b;
 }
 .neo-input:focus {
-  box-shadow:
-    var(--shadow-neo-inset-sm),
-    0 0 0 2px rgba(102, 165, 173, 0.72);
+  border-color: #f2c200;
+  box-shadow: 0 0 0 3px rgba(255, 219, 77, 0.35);
 }
 
 /* Карта */
 .leaflet-container {
-  background: #003b46;
+  background: #e8ecef;
   font-family: inherit;
 }
 .leaflet-control-attribution {
   font-size: 10px;
-  background: rgba(0, 59, 70, 0.82) !important;
-  color: #c4dfe6;
+  background: rgba(255, 255, 255, 0.82) !important;
+  color: #6b6b6b;
 }
 .leaflet-control-attribution a {
-  color: #66a5ad;
+  color: #21201f;
 }
-/* Свечение внешнего слоя маршрута и машины на тёмной подложке. */
 .route-glow {
-  filter: drop-shadow(0 0 5px rgba(102, 165, 173, 0.9));
+  filter: drop-shadow(0 0 4px rgba(47, 124, 246, 0.35));
 }
 .car-marker {
-  filter: drop-shadow(0 0 6px rgba(102, 165, 173, 0.8));
+  filter: drop-shadow(0 2px 4px rgba(20, 21, 23, 0.28));
 }
 
 .pulse-dot {
@@ -162,8 +161,8 @@ body {
     opacity: 1;
   }
   50% {
-    transform: scale(1.35);
-    opacity: 0.6;
+    transform: scale(1.2);
+    opacity: 0.72;
   }
 }
 
@@ -190,23 +189,23 @@ body {
   display: none !important;
 }
 
-/* Тёмный вид карты: фильтр поверх обычных тайлов (не зависит от CARTO CDN). */
+/* Светлая карта: стандартные тайлы без тёмного фильтра. */
 .dark-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.88) saturate(0.75);
+  filter: none;
 }
 .dark-map .leaflet-container {
-  background: #003b46;
+  background: #e8ecef;
 }
 
-/* Вспомогательные классы поверхности и рамок палитры. */
+/* Вспомогательные классы поверхности и рамок. */
 .bg-surface {
-  background-color: #07575b;
+  background-color: #ffffff;
 }
 .bg-surface-muted {
-  background-color: rgba(7, 87, 91, 0.62);
+  background-color: #f7f7f8;
 }
 .border-border {
-  border-color: rgba(102, 165, 173, 0.38);
+  border-color: rgba(33, 32, 31, 0.1);
 }
 .scrollbar-hide {
   scrollbar-width: none;

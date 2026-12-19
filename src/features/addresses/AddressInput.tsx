@@ -54,11 +54,11 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
 
   return (
     <div className="relative">
-      <label className="mb-1 block px-1 text-xs font-semibold text-white/85">{label}</label>
-      <div className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-3 backdrop-blur-2xl">
-        <span className="text-lg text-[#c4dfe6]">{icon}</span>
+      <label className="mb-1 block px-1 text-xs font-semibold text-muted">{label}</label>
+      <div className="flex items-center gap-2 rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-3 focus-within:border-[#F2C200] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FFDB4D]/30">
+        <span className="text-lg text-[#21201F]">{icon}</span>
         <input
-          className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-white/85"
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-ink outline-none placeholder:text-[#9B9B9B]"
           value={value}
           placeholder={placeholder}
           onChange={(e) => {
@@ -68,16 +68,16 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
         />
-        {loading ? <Spinner className="h-4 w-4 text-[#c4dfe6]" /> : null}
+        {loading ? <Spinner className="h-4 w-4 text-[#21201F]" /> : null}
       </div>
       {open && (items.length > 0 || error) && (
-        <ul className="relative z-50 mt-1.5 max-h-52 overflow-y-auto rounded-[20px] border border-white/20 bg-[#07575b]/95 p-1.5 shadow-2xl backdrop-blur-2xl">
+        <ul className="relative z-50 mt-1.5 max-h-52 overflow-y-auto rounded-[20px] border border-black/[0.06] bg-white p-1.5 shadow-[0_8px_24px_rgba(20,21,23,0.14)]">
           {error ? <li className="px-3 py-2 text-sm text-danger">{error}</li> : null}
           {items.slice(0, 5).map((s) => (
             <li key={s.id}>
               <button
                 type="button"
-                className="w-full rounded-xl px-3 py-1.5 text-left text-white hover:bg-white/10 active:bg-white/15"
+                className="w-full rounded-xl px-3 py-1.5 text-left text-ink hover:bg-[#F2F3F5] active:bg-[#E8EAED]"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onSelect(s);
@@ -87,7 +87,7 @@ export function AddressInput({ label, value, placeholder, near, onTextChange, on
                 }}
               >
                 <div className="text-sm font-semibold">{s.title}</div>
-                {s.subtitle ? <div className="text-xs text-white/85">{s.subtitle}</div> : null}
+                {s.subtitle ? <div className="text-xs text-muted">{s.subtitle}</div> : null}
               </button>
             </li>
           ))}

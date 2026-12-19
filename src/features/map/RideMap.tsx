@@ -71,23 +71,23 @@ function makeIcon(html: string, size: number): L.DivIcon {
   return L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
 }
 
-// Посадка — акцентная пульсирующая точка со свечением.
+// Посадка — жёлтая пульсирующая точка с тёмной окантовкой, как в Яндекс Такси.
 const pickupIcon = makeIcon(
-  `<div class="pulse-dot" style="width:24px;height:24px;border-radius:50%;background:#66a5ad;border:4px solid #003b46;box-shadow:0 0 0 6px rgba(102,165,173,.25),0 0 14px rgba(102,165,173,.85)"></div>`,
+  `<div class="pulse-dot" style="width:24px;height:24px;border-radius:50%;background:#FFDB4D;border:4px solid #21201F;box-shadow:0 0 0 5px rgba(255,219,77,.3),0 2px 8px rgba(20,21,23,.28)"></div>`,
   24,
 );
-// Назначение — светлый квадрат палитры.
+// Назначение — тёмный квадрат с белой окантовкой.
 const destinationIcon = makeIcon(
-  `<div style="width:20px;height:20px;border-radius:4px;background:#c4dfe6;border:3px solid #003b46;box-shadow:0 0 10px rgba(196,223,230,.5)"></div>`,
+  `<div style="width:20px;height:20px;border-radius:5px;background:#21201F;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(20,21,23,.3)"></div>`,
   20,
 );
-// Позиция пользователя — светлая точка с акцентным ореолом.
+// Позиция пользователя — синяя точка с белым ореолом.
 const userIcon = makeIcon(
-  `<div class="pulse-dot" style="width:16px;height:16px;border-radius:50%;background:#c4dfe6;border:3px solid #07575b;box-shadow:0 0 0 6px rgba(102,165,173,.25),0 0 10px rgba(102,165,173,.7)"></div>`,
+  `<div class="pulse-dot" style="width:16px;height:16px;border-radius:50%;background:#2F7CF6;border:3px solid #FFFFFF;box-shadow:0 0 0 5px rgba(47,124,246,.22),0 2px 6px rgba(20,21,23,.22)"></div>`,
   16,
 );
 
-// Машина — вид сверху из /images/car-top.svg (акцентная, со свечением в самом SVG).
+// Машина — вид сверху из /images/car-top.svg (жёлтая, с тёмной окантовкой).
 const carIcon = L.icon({
   iconUrl: "/images/car-top.svg",
   iconSize: [44, 44],
@@ -103,11 +103,11 @@ function applyHeading(marker: L.Marker | null, heading = 0) {
 
 /**
  * Карта поездки. Подложка выбирается навигатором из профиля (`provider`),
- * а тёмный вид получается CSS-фильтром `.dark-map`. Обновляются только изменившиеся слои.
+ * а светлый вид карты соответствует стилю Яндекс Такси. Обновляются только изменившиеся слои.
  */
 export default function RideMap(props: RideMapProps) {
-  // Тайлы берём у выбранного в профиле провайдера (по умолчанию Яндекс),
-  // а тёмный вид получаем CSS-фильтром.
+  // Тайлы берём у выбранного в профиле провайдера (по умолчанию Яндекс);
+  // карта отображается в светлой теме.
   return <RideMapCanvas {...props} provider={props.provider ?? "yandex"} />;
 }
 
@@ -362,7 +362,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     applyHeading(driverRef.current, props.driver.heading);
   }, [props.driver]);
 
-  // Маршрут: два слоя — широкое акцентное свечение и светлая линия поверх него.
+  // Маршрут: два слоя — широкое синее свечение и синяя линия поверх него.
   // Слои переиспользуются и обновляются точечно, без удаления/дублей на каждом шаге.
   useEffect(() => {
     const map = mapRef.current;
@@ -384,15 +384,15 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
       routeGlowRef.current?.remove();
       routeRef.current?.remove();
       routeGlowRef.current = L.polyline(visibleRoute, {
-        color: "#66a5ad",
+        color: "#2F7CF6",
         weight: 11,
-        opacity: 0.35,
+        opacity: 0.22,
         lineCap: "round",
         lineJoin: "round",
         className: "route-glow",
       }).addTo(map);
       routeRef.current = L.polyline(visibleRoute, {
-        color: "#c4dfe6",
+        color: "#2F7CF6",
         weight: 5,
         opacity: 1,
         lineCap: "round",
@@ -741,7 +741,7 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
   }, [props.layoutKey]);
 
 
-  // Акцентный пунктир маршрута водителя до пассажира: дорожный маршрут обрезается
+  // Синий пунктир маршрута водителя до пассажира: дорожный маршрут обрезается
   // по позиции водителя и обновляется в существующем слое; при ошибке — прямая.
   useEffect(() => {
     const map = mapRef.current;
@@ -762,9 +762,9 @@ function RideMapCanvas(props: RideMapProps & { provider: MapProviderId }) {
     appliedDriverRouteRef.current = driverRoutePoints;
     if (!driverRouteRef.current) {
       driverRouteRef.current = L.polyline(driverRoutePoints, {
-        color: "#66a5ad",
-        weight: 5,
-        opacity: 0.9,
+        color: "#2F7CF6",
+        weight: 4,
+        opacity: 0.85,
         dashArray: "8, 8",
       }).addTo(map);
     } else {

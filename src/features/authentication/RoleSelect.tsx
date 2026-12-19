@@ -83,7 +83,7 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       {/* Машина в фирменных цветах на фоне */}
@@ -93,15 +93,15 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
 
       <div className="relative z-10 flex flex-1 flex-col justify-center px-6 py-12">
         <div className="flex flex-col items-center">
-          <BrandMark className="h-20 w-20 drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]" />
+          <BrandMark className="h-20 w-20 drop-shadow-[0_8px_18px_rgba(20,21,23,0.12)]" />
           <span className="mt-2 text-[42px] font-black leading-none tracking-tight">рядом</span>
         </div>
 
         <GlassCard className="mt-10 p-6">
-          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#c4dfe6]" aria-hidden="true" />
+          <span className="inline-flex h-1.5 w-10 rounded-full bg-[#FFDB4D]" aria-hidden="true" />
           <div className="mt-4 text-center" aria-label="Выбор роли">
             <h1 className="text-[28px] font-bold leading-tight">Кто вы?</h1>
-            <p className="mt-2 text-sm leading-snug text-white/85">
+            <p className="mt-2 text-sm leading-snug text-muted">
               {nameHint
                 ? `${nameHint}, выберите роль — в следующий раз приложение откроется сразу.`
                 : "Выберите роль — в следующий раз приложение откроется сразу."}
@@ -116,31 +116,31 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
                 type="button"
                 onClick={() => handleSelect(option.role)}
                 disabled={loading !== null}
-                className="group flex min-h-24 items-center gap-4 rounded-[22px] border border-white/20 bg-white/10 p-4 text-left backdrop-blur-xl transition disabled:opacity-50"
+                className="group flex min-h-24 items-center gap-4 rounded-[22px] border border-black/[0.06] bg-[#F2F3F5] p-4 text-left transition hover:border-[#F2C200]/60 active:scale-[0.99] disabled:opacity-50"
               >
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#66a5ad]/15 text-3xl" aria-hidden="true">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FFDB4D] text-3xl" aria-hidden="true">
                   {option.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-lg font-bold text-white">{option.title}</span>
-                  <span className="block text-sm leading-snug text-white/85">{option.text}</span>
+                  <span className="block text-lg font-bold text-ink">{option.title}</span>
+                  <span className="block text-sm leading-snug text-muted">{option.text}</span>
                 </span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#c4dfe6] text-lg font-bold text-[#003b46]" aria-hidden="true">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFDB4D] text-lg font-bold text-[#21201F]" aria-hidden="true">
                   →
                 </span>
               </button>
             ))}
           </div>
 
-          <p className="mt-5 text-center text-xs text-white/85">
+          <p className="mt-5 text-center text-xs text-muted">
             Роль можно сменить на экране входа или в настройках.
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-white/10 pt-4 text-sm">
-            <Link href="/login" className="font-bold text-[#c4dfe6] underline underline-offset-4">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-black/[0.06] pt-4 text-sm">
+            <Link href="/login" className="font-bold text-[#21201F] underline underline-offset-4">
               Вход по паролю
             </Link>
-            <span className="text-white/30" aria-hidden="true">·</span>
-            <Link href="/login?role=driver" className="font-bold text-[#c4dfe6] underline underline-offset-4">
+            <span className="text-[#C7C7CC]" aria-hidden="true">·</span>
+            <Link href="/login?role=driver" className="font-bold text-[#21201F] underline underline-offset-4">
               Водителю
             </Link>
           </div>

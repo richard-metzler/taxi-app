@@ -16,7 +16,7 @@ const NAVIGATORS = Object.keys(NAVIGATOR_TEXT) as UserProfile["navigator"][];
 
 function Chevron() {
   return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-white/85" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-muted" fill="none" aria-hidden="true">
       <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -25,8 +25,8 @@ function Chevron() {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <GlassCard className="overflow-hidden p-5">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c4dfe6]">{title}</h2>
-      <div className="mt-2 divide-y divide-white/15">{children}</div>
+      <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{title}</h2>
+      <div className="mt-2 divide-y divide-black/[0.06]">{children}</div>
     </GlassCard>
   );
 }
@@ -44,13 +44,13 @@ type RowProps = {
 function Row({ icon, label, value, note, trailing, onClick, disabled }: RowProps) {
   const content = (
     <>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg" aria-hidden="true">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-white">{label}</span>
-        {value ? <span className="block truncate text-xs text-white/85">{value}</span> : null}
-        {note ? <span className="mt-0.5 block text-[11px] leading-tight text-white/85">{note}</span> : null}
+        <span className="block truncate text-sm font-semibold text-ink">{label}</span>
+        {value ? <span className="block truncate text-xs text-muted">{value}</span> : null}
+        {note ? <span className="mt-0.5 block text-[11px] leading-tight text-muted">{note}</span> : null}
       </span>
       {trailing ? <span className="shrink-0">{trailing}</span> : null}
     </>
@@ -115,7 +115,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col bg-[#003b46] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       <TuberHeader onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
@@ -125,14 +125,14 @@ export default function SettingsPage() {
       <div className="relative z-10 flex flex-1 flex-col gap-4 px-4 pb-4 pt-6">
         {/* Шапка профиля: знак «Р», имя и телефон */}
         <GlassCard className="flex items-center gap-4 p-5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#c4dfe6] ring-2 ring-white/40">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#FFDB4D] ring-2 ring-black/10">
             <BrandMark className="h-10 w-10" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xl font-bold text-white">{user.name}</span>
-            <span className="mt-0.5 block text-sm text-white/85">{formatPhone(user.phone)}</span>
+            <span className="block truncate text-xl font-bold text-ink">{user.name}</span>
+            <span className="mt-0.5 block text-sm text-muted">{formatPhone(user.phone)}</span>
           </span>
-          <span className="shrink-0 rounded-full border border-[#66a5ad]/50 bg-[#66a5ad]/15 px-3 py-1 text-xs font-semibold text-[#c4dfe6]">
+          <span className="shrink-0 rounded-full border border-[#F2C200]/60 bg-[#FFF7D6] px-3 py-1 text-xs font-semibold text-[#21201F]">
             Пассажир
           </span>
         </GlassCard>
@@ -142,7 +142,7 @@ export default function SettingsPage() {
           {nameOpen ? (
             <div className="flex flex-col gap-2 py-3">
               <input
-                className="w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-base text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad] focus:bg-white/15"
+                className="w-full rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-4 py-3 text-base text-ink outline-none transition placeholder:text-[#9B9B9B] focus:border-[#F2C200] focus:bg-white focus:ring-2 focus:ring-[#FFDB4D]/30"
                 value={name}
                 maxLength={60}
                 aria-label="Имя"
@@ -157,7 +157,7 @@ export default function SettingsPage() {
               >
                 Сохранить имя
               </Button>
-              {saved ? <div className="text-center text-sm font-semibold text-[#c4dfe6]">Сохранено</div> : null}
+              {saved ? <div className="text-center text-sm font-semibold text-[#21201F]">Сохранено</div> : null}
             </div>
           ) : null}
           <Row icon="📱" label="Телефон" value={formatPhone(user.phone)} />
@@ -165,7 +165,7 @@ export default function SettingsPage() {
         </Group>
 
         <Group title="Карта и навигатор">
-          <div className="py-3 text-xs leading-snug text-white/85">
+          <div className="py-3 text-xs leading-snug text-muted">
             Переключает подложку карты на главном экране и в заказе (Яндекс Карты, 2ГИС или Google Карты) и сохраняется в профиле.
           </div>
           {NAVIGATORS.map((n) => (
@@ -176,12 +176,12 @@ export default function SettingsPage() {
               onClick={() => save({ navigator: n })}
               className="flex w-full items-center gap-3 py-3 text-left transition-opacity disabled:opacity-50"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg" aria-hidden="true">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
                 🧭
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{NAVIGATOR_TEXT[n]}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{NAVIGATOR_TEXT[n]}</span>
               {user.navigator === n ? (
-                <span className="text-lg font-bold text-[#c4dfe6]" aria-label="Выбрано">✓</span>
+                <span className="text-lg font-bold text-[#21201F]" aria-label="Выбрано">✓</span>
               ) : null}
             </button>
           ))}
@@ -191,25 +191,21 @@ export default function SettingsPage() {
         <Group title="Аккаунт">
           <Row icon="🔄" label="Сменить роль" trailing={<Chevron />} onClick={() => void leave(true)} disabled={signingOut} />
           <div className="flex items-center gap-3 py-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg" aria-hidden="true">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
               🚪
             </span>
             <button
               type="button"
               onClick={() => void leave(false)}
               disabled={signingOut}
-              className="flex-1 text-left text-base font-semibold text-[#c4dfe6] transition-opacity disabled:opacity-50"
+              className="flex-1 text-left text-base font-semibold text-[#21201F] transition-opacity disabled:opacity-50"
             >
               Выйти из аккаунта
             </button>
           </div>
         </Group>
 
-        {error ? (
-          <div className="[&_.neo-inset]:!rounded-[20px] [&_.neo-inset]:!border [&_.neo-inset]:!border-white/20 [&_.neo-inset]:!bg-white/10 [&_.neo-inset]:!shadow-none [&_.neo-inset]:!backdrop-blur-2xl">
-            <ErrorBanner message={error} />
-          </div>
-        ) : null}
+        {error ? <ErrorBanner message={error} /> : null}
       </div>
 
       <div className="sticky bottom-0 z-40">

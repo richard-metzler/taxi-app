@@ -16,9 +16,9 @@ type Mode = "login" | "register";
 
 type Props = { role: AppRole; notice?: string | null };
 
-/** Поле ввода: полупрозрачная ячейка с акцентной рамкой фокуса. */
+/** Поле ввода: светло-серая ячейка с жёлтой рамкой фокуса. */
 const inputClass =
-  "w-full rounded-2xl border border-white/25 bg-white/10 px-4 py-4 text-base text-white outline-none transition placeholder:text-white/85 focus:border-[#66a5ad] focus:bg-white/15 disabled:opacity-60";
+  "w-full rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-4 py-4 text-base text-ink outline-none transition placeholder:text-[#9B9B9B] focus:border-[#F2C200] focus:bg-white focus:ring-2 focus:ring-[#FFDB4D]/30 disabled:opacity-60";
 
 function PasswordField({
   id,
@@ -38,14 +38,14 @@ function PasswordField({
   const [visible, setVisible] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-sm font-semibold text-white/85" htmlFor={id}>{label}</label>
-      <div className="flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 pl-4 backdrop-blur-xl focus-within:border-[#66a5ad]">
+      <label className="text-sm font-semibold text-muted" htmlFor={id}>{label}</label>
+      <div className="flex items-center gap-2 rounded-2xl border border-black/[0.08] bg-[#F7F7F8] pl-4 focus-within:border-[#F2C200] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FFDB4D]/30">
         <input
           id={id}
           name={id}
           type={visible ? "text" : "password"}
           autoComplete={registration ? "new-password" : "current-password"}
-          className="min-w-0 flex-1 bg-transparent py-4 text-base text-white outline-none placeholder:text-white/85"
+          className="min-w-0 flex-1 bg-transparent py-4 text-base text-ink outline-none placeholder:text-[#9B9B9B]"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={registration ? "Придумайте пароль" : "Введите пароль"}
@@ -56,7 +56,7 @@ function PasswordField({
         />
         <button
           type="button"
-          className="shrink-0 rounded-xl px-3 py-3 text-xs font-bold text-[#c4dfe6]"
+          className="shrink-0 rounded-xl px-3 py-3 text-xs font-bold text-[#21201F]"
           aria-label={visible ? `Скрыть пароль: ${label}` : `Показать пароль: ${label}`}
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
@@ -90,7 +90,7 @@ function TextField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-sm font-semibold text-white/85" htmlFor={id}>{label}</label>
+      <label className="text-sm font-semibold text-muted" htmlFor={id}>{label}</label>
       <input
         id={id}
         name={id}
@@ -213,7 +213,7 @@ export function LoginFlow({ role, notice }: Props) {
     : "Войдите по номеру телефона и паролю.";
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#003b46] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       {/* Декоративная машина внизу экрана */}
@@ -223,10 +223,10 @@ export function LoginFlow({ role, notice }: Props) {
 
       <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-10">
         <div className="mb-6 flex flex-col items-center justify-center gap-3">
-          <BrandMark className="h-16 w-16 drop-shadow-[0_10px_22px_rgba(0,0,0,0.5)]" />
+          <BrandMark className="h-16 w-16 drop-shadow-[0_8px_18px_rgba(20,21,23,0.12)]" />
           <span className="text-[36px] font-black leading-none tracking-tight">рядом</span>
           <div className="flex items-center gap-3 text-sm">
-            <span id="auth-role-badge" className="rounded-full border border-[#66a5ad]/50 bg-[#66a5ad]/15 px-3 py-1 text-xs font-bold text-[#c4dfe6]">
+            <span id="auth-role-badge" className="rounded-full border border-[#F2C200]/60 bg-[#FFF7D6] px-3 py-1 text-xs font-bold text-[#21201F]">
               {isDriver ? "🚖 Водитель" : "🧍 Пассажир"}
             </span>
             <button
@@ -234,7 +234,7 @@ export function LoginFlow({ role, notice }: Props) {
               id="auth-change-role"
               onClick={() => { disableMaxAutoLogin(); changeRole(); }}
               disabled={busy}
-              className="text-xs font-bold text-[#c4dfe6] underline underline-offset-4 disabled:opacity-50"
+              className="text-xs font-bold text-[#21201F] underline underline-offset-4 disabled:opacity-50"
             >
               Сменить роль
             </button>
@@ -242,12 +242,12 @@ export function LoginFlow({ role, notice }: Props) {
         </div>
 
         {notice ? (
-          <div className="mb-5 rounded-2xl border border-[#66a5ad]/35 bg-[#66a5ad]/10 px-4 py-3 text-sm font-semibold text-[#c4dfe6]" role="status">{notice}</div>
+          <div className="mb-5 rounded-2xl border border-[#F2C200]/60 bg-[#FFF7D6] px-4 py-3 text-sm font-semibold text-[#21201F]" role="status">{notice}</div>
         ) : null}
 
         <GlassCard className="p-5 sm:p-6">
           <div aria-label={registering ? "Регистрация" : "Вход в аккаунт"}>
-            <div className="flex gap-1 rounded-2xl border border-white/20 bg-white/10 p-1" role="tablist" aria-label="Способ входа">
+            <div className="flex gap-1 rounded-2xl border border-black/[0.04] bg-[#F2F3F5] p-1" role="tablist" aria-label="Способ входа">
               {(["login", "register"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -259,20 +259,19 @@ export function LoginFlow({ role, notice }: Props) {
                   disabled={busy}
                   onClick={() => switchMode(tab)}
                   className={`relative min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
-                    mode === tab ? "text-[#c4dfe6]" : "text-white/85 hover:text-white"
+                    mode === tab
+                      ? "bg-white text-[#21201F] shadow-[0_2px_8px_rgba(20,21,23,0.08)]"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   {tab === "login" ? "Вход" : "Регистрация"}
-                  {mode === tab ? (
-                    <span className="absolute inset-x-4 -bottom-0.5 h-[3px] rounded-full bg-[#c4dfe6]" aria-hidden="true" />
-                  ) : null}
                 </button>
               ))}
             </div>
 
             <div id="auth-form-panel" role="tabpanel" aria-labelledby={`auth-tab-${mode}`} className="mt-6">
               <h1 className="text-2xl font-bold leading-tight">{heading}</h1>
-              <p className="mt-1 text-sm text-white/85">{hint}</p>
+              <p className="mt-1 text-sm text-muted">{hint}</p>
 
               <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4" aria-busy={busy}>
                 {registering ? (
@@ -289,7 +288,7 @@ export function LoginFlow({ role, notice }: Props) {
                 ) : null}
 
                 <div className="flex flex-col gap-2">
-                  <label className="text-sm font-semibold text-white/85" htmlFor="login-phone">Номер телефона</label>
+                  <label className="text-sm font-semibold text-muted" htmlFor="login-phone">Номер телефона</label>
                   <input
                     id="login-phone"
                     name="phone"
@@ -316,7 +315,7 @@ export function LoginFlow({ role, notice }: Props) {
                 />
                 {registering ? (
                   <>
-                    <p className="-mt-2 text-xs text-white/85">От 8 до 128 символов. Используйте пароль, который не применяете на других сайтах.</p>
+                    <p className="-mt-2 text-xs text-muted">От 8 до 128 символов. Используйте пароль, который не применяете на других сайтах.</p>
                     <PasswordField
                       id="auth-password-confirm"
                       label="Повторите пароль"
@@ -325,28 +324,24 @@ export function LoginFlow({ role, notice }: Props) {
                       registration
                       disabled={busy}
                     />
-                    {confirmation && password !== confirmation ? <p className="text-xs text-[#c4dfe6]" role="status">Пароли не совпадают</p> : null}
+                    {confirmation && password !== confirmation ? <p className="text-xs text-[#21201F]" role="status">Пароли не совпадают</p> : null}
                   </>
                 ) : null}
 
-                {error ? (
-                  <div className="[&_.neo-inset]:!rounded-[20px] [&_.neo-inset]:!border [&_.neo-inset]:!border-white/20 [&_.neo-inset]:!bg-white/10 [&_.neo-inset]:!shadow-none [&_.neo-inset]:!backdrop-blur-2xl">
-                    <ErrorBanner message={error} />
-                  </div>
-                ) : null}
+                {error ? <ErrorBanner message={error} /> : null}
                 <Button type="submit" variant="primary" loading={busy} className="!rounded-2xl">
                   {registering ? "Зарегистрироваться" : "Войти"}
                 </Button>
               </form>
             </div>
 
-            <p className="mt-6 text-center text-sm text-white/85">
+            <p className="mt-6 text-center text-sm text-muted">
               {registering ? "Уже есть аккаунт?" : "Нет аккаунта?"}{" "}
-              <button type="button" disabled={busy} onClick={() => switchMode(registering ? "login" : "register")} className="font-bold text-[#c4dfe6] underline underline-offset-4 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => switchMode(registering ? "login" : "register")} className="font-bold text-[#21201F] underline underline-offset-4 disabled:opacity-50">
                 {registering ? "Войти" : "Зарегистрироваться"}
               </button>
             </p>
-            {registering ? <p className="mt-2 text-center text-xs text-white/85">Номер телефона используется как логин. SMS-подтверждение не требуется.</p> : null}
+            {registering ? <p className="mt-2 text-center text-xs text-muted">Номер телефона используется как логин. SMS-подтверждение не требуется.</p> : null}
           </div>
         </GlassCard>
       </div>

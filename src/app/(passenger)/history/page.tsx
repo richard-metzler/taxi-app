@@ -29,7 +29,7 @@ function toneOf(status: OrderSummary["status"]): "success" | "danger" | "accent"
 
 function Chevron() {
   return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-white/85" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-muted" fill="none" aria-hidden="true">
       <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -70,7 +70,7 @@ export default function HistoryPage() {
   });
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col bg-[#003b46] text-white">
+    <main className="relative flex min-h-dvh w-full flex-col bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
       <TuberHeader
@@ -82,8 +82,8 @@ export default function HistoryPage() {
         История поездок
       </h1>
 
-      {/* Сегментный фильтр: активная вкладка со светлой линией */}
-      <div className="relative z-10 mt-6 flex gap-6 overflow-x-auto border-b border-white/15 px-6 scrollbar-hide" role="tablist" aria-label="Фильтр поездок">
+      {/* Сегментный фильтр: активная вкладка с жёлтой линией */}
+      <div className="relative z-10 mt-6 flex gap-6 overflow-x-auto border-b border-black/[0.06] px-6 scrollbar-hide" role="tablist" aria-label="Фильтр поездок">
         {FILTERS.map((f) => (
           <button
             key={f.id}
@@ -92,27 +92,23 @@ export default function HistoryPage() {
             aria-selected={filter === f.id}
             onClick={() => setFilter(f.id)}
             className={`relative shrink-0 whitespace-nowrap pb-3 text-[15px] font-semibold transition-colors ${
-              filter === f.id ? "text-white" : "text-white/85 hover:text-white/90"
+              filter === f.id ? "text-ink" : "text-muted hover:text-ink"
             }`}
           >
             {f.label}
             {filter === f.id ? (
-              <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#c4dfe6] shadow-[0_0_10px_rgba(102,165,173,0.7)]" aria-hidden="true" />
+              <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-[#FFDB4D]" aria-hidden="true" />
             ) : null}
           </button>
         ))}
       </div>
 
       <div className="relative z-10 flex flex-1 flex-col gap-3 px-4 pb-4 pt-5">
-        {error ? (
-          <div className="[&_.neo-inset]:!rounded-[20px] [&_.neo-inset]:!border [&_.neo-inset]:!border-white/20 [&_.neo-inset]:!bg-white/10 [&_.neo-inset]:!shadow-none [&_.neo-inset]:!backdrop-blur-2xl">
-            <ErrorBanner message={error} onRetry={load} />
-          </div>
-        ) : null}
+        {error ? <ErrorBanner message={error} onRetry={load} /> : null}
 
         {items === null && !error ? (
           <div className="flex justify-center py-10">
-            <Spinner className="h-8 w-8 text-[#c4dfe6]" />
+            <Spinner className="h-8 w-8 text-[#21201F]" />
           </div>
         ) : null}
 
@@ -123,11 +119,11 @@ export default function HistoryPage() {
             </div>
             <div>
               <div className="text-2xl font-bold">Поездок пока нет</div>
-              <div className="mt-1 text-sm text-white/85">Здесь появятся ваши поездки</div>
+              <div className="mt-1 text-sm text-muted">Здесь появятся ваши поездки</div>
             </div>
             <Link
               href="/home"
-              className="mt-2 inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#c4dfe6] px-8 text-base font-bold text-[#003b46] shadow-[0_12px_30px_rgba(102,165,173,0.25)] transition active:scale-[0.99]"
+              className="mt-2 inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#FFDB4D] px-8 text-base font-bold text-[#21201F] shadow-[0_4px_12px_rgba(20,21,23,0.10)] transition active:scale-[0.99]"
             >
               Заказать такси
             </Link>
@@ -135,28 +131,28 @@ export default function HistoryPage() {
         ) : null}
 
         {items && items.length > 0 && visible?.length === 0 ? (
-          <GlassCard className="p-6 text-center text-sm text-white/85">В этом разделе поездок нет</GlassCard>
+          <GlassCard className="p-6 text-center text-sm text-muted">В этом разделе поездок нет</GlassCard>
         ) : null}
 
         {visible?.map((o) => (
           <Link key={o.id} href={`/orders/${o.id}`} className="block transition-transform active:scale-[0.99]">
             <GlassCard className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-white/85">{formatDate(o.createdAt)}</span>
+                <span className="text-xs text-muted">{formatDate(o.createdAt)}</span>
                 <StatusPill text={ORDER_STATUS_TEXT[o.status]} tone={toneOf(o.status)} />
               </div>
 
               <div className="mt-4 flex items-start gap-3">
-                {/* Маркеры А и Б палитры с соединительной линией */}
+                {/* Маркеры А и Б с соединительной линией */}
                 <div className="flex shrink-0 flex-col items-center pt-0.5">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#c4dfe6] text-[11px] font-black text-[#003b46]">А</span>
-                  <span className="my-1 h-7 w-0.5 rounded-full bg-[#66a5ad]/45" aria-hidden="true" />
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#66a5ad] text-[11px] font-black text-[#c4dfe6]">Б</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FFDB4D] text-[11px] font-black text-[#21201F]">А</span>
+                  <span className="my-1 h-7 w-0.5 rounded-full bg-[#D9D9DE]" aria-hidden="true" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#21201F] text-[11px] font-black text-white">Б</span>
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-6 pt-0.5">
-                  <span className="truncate text-[15px] font-medium text-white">{o.pickupAddress}</span>
-                  <span className="truncate text-[15px] font-medium text-white">{o.destinationAddress}</span>
+                  <span className="truncate text-[15px] font-medium text-ink">{o.pickupAddress}</span>
+                  <span className="truncate text-[15px] font-medium text-ink">{o.destinationAddress}</span>
                 </div>
 
                 <div className="shrink-0 text-right">
@@ -164,9 +160,9 @@ export default function HistoryPage() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center gap-3 border-t border-white/15 pt-3">
-                <div className="min-w-0 flex-1 text-xs text-white/85">
-                  <div className="truncate font-semibold text-white">{o.tariffName}</div>
+              <div className="mt-4 flex items-center gap-3 border-t border-black/[0.06] pt-3">
+                <div className="min-w-0 flex-1 text-xs text-muted">
+                  <div className="truncate font-semibold text-ink">{o.tariffName}</div>
                   <div className="truncate">
                     {[o.driverName, o.vehicle].filter(Boolean).join(" · ") || "Водитель не назначен"}
                   </div>

@@ -3,12 +3,12 @@
 import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
 import { formatDistance, formatDuration, type DriverView } from "@/shared/types";
 
-/** Карточка водителя и автомобиля в стиле эталона. Обновляются только изменившиеся значения. */
+/** Карточка водителя и автомобиля в светлой теме. Обновляются только изменившиеся значения. */
 export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: boolean }) {
   const v = driver.vehicle;
   return (
     <GlassCard className="flex items-center gap-3 p-4">
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#66a5ad] bg-[#66a5ad]/10 text-2xl font-black text-[#c4dfe6]">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FFF7D6] text-2xl font-black text-[#21201F] ring-2 ring-[#FFDB4D]">
         {driver.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={driver.photoUrl} alt={driver.name} className="h-full w-full object-cover" />
@@ -18,10 +18,10 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <div className="truncate text-base font-extrabold text-white">{driver.name}</div>
+          <div className="truncate text-base font-extrabold text-ink">{driver.name}</div>
         </div>
         {v ? (
-          <div className="flex items-center gap-1.5 text-sm text-white/85">
+          <div className="flex items-center gap-1.5 text-sm text-muted">
             <span className="relative h-5 w-8 shrink-0">
               <TaxiArt view="front" className="absolute inset-0" />
             </span>
@@ -31,14 +31,14 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
           </div>
         ) : null}
         {showEta && driver.distanceToPassengerMeters !== null ? (
-          <div className="text-xs font-semibold text-[#c4dfe6]">
+          <div className="text-xs font-semibold text-[#21201F]">
             {formatDistance(driver.distanceToPassengerMeters)} до вас
             {driver.etaSeconds !== null ? ` · прибудет через ${formatDuration(driver.etaSeconds)}` : ""}
           </div>
         ) : null}
       </div>
       {v ? (
-        <div className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-2 py-1 font-mono text-sm font-bold tracking-wider text-white">
+        <div className="shrink-0 rounded-lg border border-black/[0.08] bg-[#F2F3F5] px-2 py-1 font-mono text-sm font-bold tracking-wider text-ink">
           {v.plate}
         </div>
       ) : null}

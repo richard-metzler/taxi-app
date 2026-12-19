@@ -6,9 +6,9 @@ import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; variant?: "primary" | "default" | "danger" };
 
-/** Неоморфная кнопка. */
+/** Основная кнопка светлой темы. */
 export function Button({ loading, variant = "default", className = "", children, disabled, ...rest }: BtnProps) {
-  const base = "flex items-center justify-center gap-2 px-5 py-4 text-base font-semibold min-h-14";
+  const base = "flex items-center justify-center gap-2 rounded-2xl px-5 py-4 text-base font-semibold min-h-14";
   const style =
     variant === "primary" ? "neo-btn-primary" : variant === "danger" ? "neo-btn text-danger" : "neo-btn text-ink";
   return (
@@ -35,11 +35,11 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function ErrorBanner({ message, onRetry }: { message: string | null; onRetry?: () => void }) {
   if (!message) return null;
   return (
-    <div className="neo-inset flex items-center gap-3 px-4 py-3 text-sm text-danger" role="alert">
+    <div className="flex items-center gap-3 rounded-2xl border border-[#D93025]/20 bg-[#FDECEA] px-4 py-3 text-sm text-[#B3261E]" role="alert">
       <span className="text-lg">⚠️</span>
       <span className="flex-1">{message}</span>
       {onRetry ? (
-        <button onClick={onRetry} className="font-semibold text-ink underline decoration-[#66a5ad] decoration-2 underline-offset-2">
+        <button onClick={onRetry} className="font-semibold text-[#B3261E] underline decoration-[#D93025]/40 decoration-2 underline-offset-2">
           Повторить
         </button>
       ) : null}
@@ -62,7 +62,7 @@ export function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div className="fixed top-0 left-0 right-0 z-[2000] border-b border-[#66a5ad] bg-[#c4dfe6] px-4 py-2 text-center text-sm font-semibold text-[#003b46]">
+    <div className="fixed top-0 left-0 right-0 z-[2000] border-b border-[#F2C200] bg-[#FFDB4D] px-4 py-2 text-center text-sm font-semibold text-[#21201F]">
       Нет подключения к интернету. Данные синхронизируются после восстановления связи.
     </div>
   );
@@ -92,7 +92,7 @@ export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
   // Самый длинный совпавший путь побеждает: на /driver/history подсвечиваются «Поездки», а не «Заказы».
   const deepestHref = items.filter((item) => matches(item.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav className="neo safe-bottom mx-auto mb-2 flex w-[calc(100%-1.5rem)] max-w-md items-stretch justify-around px-2 pt-2">
+    <nav className="safe-bottom mx-auto flex w-full max-w-md items-stretch justify-around border-t border-black/[0.06] bg-white px-2 pt-1.5 shadow-[0_-4px_16px_rgba(20,21,23,0.06)]">
       {items.map((item) => {
         const active = matches(item.href) && item.href === deepestHref;
         return (
@@ -101,12 +101,12 @@ export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 text-xs font-semibold transition-colors ${
-              active ? "neo-inset text-ink" : "text-muted hover:text-ink"
+              active ? "text-ink" : "text-muted hover:text-ink"
             }`}
           >
             <span className="text-xl leading-none">{item.icon}</span>
             {item.label}
-            {active ? <span className="absolute bottom-0.5 h-0.5 w-6 rounded-full bg-accent" aria-hidden="true" /> : null}
+            {active ? <span className="absolute -bottom-0.5 h-1 w-6 rounded-full bg-[#FFDB4D]" aria-hidden="true" /> : null}
           </Link>
         );
       })}
@@ -130,12 +130,12 @@ export function PageHeader({ title, back }: { title: string; back?: string }) {
 export function StatusPill({ text, tone = "accent" }: { text: string; tone?: "accent" | "success" | "danger" | "muted" }) {
   const color =
     tone === "success"
-      ? "border-[#66a5ad] bg-[#66a5ad]/15 text-ink"
+      ? "border-[#1E9E5A]/25 bg-[#EAF7EF] text-[#167A45]"
       : tone === "danger"
-        ? "border-[#c4dfe6]/35 bg-[#003b46]/45 text-ink"
+        ? "border-[#D93025]/20 bg-[#FDECEA] text-[#B3261E]"
         : tone === "muted"
-          ? "border-[#66a5ad]/30 bg-[#003b46]/35 text-muted"
-          : "border-[#66a5ad]/60 bg-[#07575b]/60 text-ink";
+          ? "border-black/[0.06] bg-[#F2F3F5] text-muted"
+          : "border-[#F2C200]/60 bg-[#FFF7D6] text-ink";
   return <span className={`inline-block rounded-full border px-3 py-1 text-xs font-semibold ${color}`}>{text}</span>;
 }
 
