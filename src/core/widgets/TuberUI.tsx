@@ -9,10 +9,19 @@ export function TuberHeader({
   onBack,
   onProfile,
   brand = "рядом",
+  center,
+  actions,
+  iconBack = false,
 }: {
   onBack?: () => void;
   onProfile?: () => void;
   brand?: string;
+  /** Слот по центру вместо названия бренда (например, счётчик машин). */
+  center?: ReactNode;
+  /** Дополнительные действия перед кнопкой профиля. */
+  actions?: ReactNode;
+  /** Компактная круглая кнопка «Назад» вместо подписи. */
+  iconBack?: boolean;
 }) {
   return (
     <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+14px)] pb-2 text-ink">
@@ -20,24 +29,44 @@ export function TuberHeader({
         type="button"
         onClick={onBack}
         disabled={!onBack}
-        className="relative z-30 flex h-11 items-center gap-0.5 rounded-full bg-white px-3.5 text-[15px] font-semibold text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
+        aria-label={iconBack ? "Назад" : undefined}
+        className={
+          iconBack
+            ? "relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-2xl text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
+            : "relative z-30 flex h-11 items-center gap-0.5 rounded-full bg-white px-3.5 text-[15px] font-semibold text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95 disabled:invisible"
+        }
       >
-        <span className="text-2xl leading-none">‹</span> Назад
+        {iconBack ? (
+          <span className="text-2xl leading-none">‹</span>
+        ) : (
+          <>
+            <span className="text-2xl leading-none">‹</span> Назад
+          </>
+        )}
       </button>
-      <span className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center rounded-full bg-white/90 px-3.5 text-[20px] font-black tracking-tight text-ink shadow-[0_3px_12px_rgba(20,21,23,0.10)]">
-        {brand}
-      </span>
-      <button
-        type="button"
-        aria-label="Профиль"
-        onClick={onProfile}
-        className="relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <circle cx="12" cy="7.5" r="3.2" />
-          <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" strokeLinecap="round" />
-        </svg>
-      </button>
+      {center !== undefined ? (
+        <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center">
+          {center}
+        </div>
+      ) : (
+        <span className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+14px)] flex h-11 -translate-x-1/2 items-center rounded-full bg-white/90 px-3.5 text-[20px] font-black tracking-tight text-ink shadow-[0_3px_12px_rgba(20,21,23,0.10)]">
+          {brand}
+        </span>
+      )}
+      <div className="relative z-30 flex items-center gap-2">
+        {actions}
+        <button
+          type="button"
+          aria-label="Профиль"
+          onClick={onProfile}
+          className="relative z-30 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-[0_3px_12px_rgba(20,21,23,0.12)] transition active:scale-95"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="3.2" />
+            <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
     </header>
   );
 }

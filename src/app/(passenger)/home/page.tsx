@@ -267,48 +267,41 @@ export default function HomePage() {
       </div>
 
       <TuberHeader
-        onBack={() => router.push("/home")}
+        onBack={() => {
+          setEstimate(null);
+          setSelectedTariffId(null);
+          setCategory("ТАКСИ");
+        }}
         onProfile={() => router.push("/settings")}
-        brand="рядом"
+        iconBack
+        center={
+          availableDrivers !== null ? (
+            <div className="flex h-11 items-center gap-2 rounded-full border border-black/[0.06] bg-white px-3 shadow-[0_4px_14px_rgba(20,21,23,0.12)]">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-[#1E9E5A]" : "bg-[#D9D9DE]"}`}
+                aria-hidden="true"
+              />
+              {availableDrivers > 0 ? <span className="text-sm font-bold text-ink">{availableDrivers}</span> : null}
+            </div>
+          ) : null
+        }
+        actions={
+          <button
+            type="button"
+            aria-label="Моё местоположение"
+            onClick={onLocate}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl text-ink disabled:opacity-50"
+            style={ROUND_GLOW}
+            disabled={geo.loading}
+          >
+            {geo.loading ? <Spinner className="h-5 w-5 text-[#21201F]" /> : "◎"}
+          </button>
+        }
       />
-
-      {/* Верхний ряд над картой под шапкой: назад, свободные машины и геолокация. */}
-      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-[1000] flex items-center gap-2 px-4">
-        <button
-          type="button"
-          aria-label="Назад к адресам"
-          onClick={() => { setEstimate(null); setSelectedTariffId(null); setCategory("ТАКСИ"); }}
-          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-xl text-ink"
-          style={ROUND_GLOW}
-        >
-          ‹
-        </button>
-
-        {availableDrivers !== null && (
-          <div className="flex shrink-0 items-center gap-2 rounded-full border border-black/[0.06] bg-white px-3 py-1.5 shadow-[0_4px_14px_rgba(20,21,23,0.12)]">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${availableDrivers > 0 ? "bg-[#1E9E5A]" : "bg-[#D9D9DE]"}`}
-              aria-hidden="true"
-            />
-            {availableDrivers > 0 ? <span className="text-sm font-bold text-ink">{availableDrivers}</span> : null}
-          </div>
-        )}
-
-        <button
-          type="button"
-          aria-label="Моё местоположение"
-          onClick={onLocate}
-          className="pointer-events-auto ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-xl text-ink disabled:opacity-50"
-          style={ROUND_GLOW}
-          disabled={geo.loading}
-        >
-          {geo.loading ? <Spinner className="h-5 w-5 text-[#21201F]" /> : "◎"}
-        </button>
-      </div>
 
       {/* Ошибка расчёта или заказа — видна независимо от состояния нижней панели */}
       {error ? (
-        <div className="absolute left-4 right-4 top-[calc(env(safe-area-inset-top)+128px)] z-[1000]">
+        <div className="absolute left-4 right-4 top-[calc(env(safe-area-inset-top)+72px)] z-[1000]">
           <ErrorBanner message={error} />
         </div>
       ) : null}
