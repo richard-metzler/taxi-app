@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { api } from "@/shared/api";
 import { clearStoredRole } from "@/shared/role";
+import { useSession } from "@/shared/session";
+import { Icon } from "@/core/widgets/icons";
 
 /** Сжатие изображения до data URL, чтобы не переполнить память сервера и конверт RPC. */
 const compressImage = async (file: File): Promise<string> => {
@@ -31,7 +33,7 @@ const compressImage = async (file: File): Promise<string> => {
 };
 
 const FIELD =
-  "w-full rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-4 py-3 text-base text-ink outline-none transition placeholder:text-[#9B9B9B] focus:border-[#F2C200] focus:bg-white focus:ring-2 focus:ring-[#FFDB4D]/30";
+  "w-full rounded-2xl border border-black/[0.08] bg-[#F7F7F8] px-4 py-3 text-base text-ink outline-none transition placeholder:text-[#9B9B9B] focus:border-[#F2C200] focus:bg-white focus:ring-2 focus:ring-[#FFDB4D]/30 disabled:opacity-60";
 const LABEL = "mb-1 block text-sm font-bold text-ink";
 const FILE_INPUT =
   "w-full text-sm text-muted file:mr-4 file:rounded-xl file:border-0 file:bg-[#FFDB4D] file:px-4 file:py-2 file:text-sm file:font-bold file:text-[#21201F] hover:file:bg-[#F2C200]";
@@ -39,7 +41,8 @@ const FILE_INPUT =
 /** Анкета водителя: светлая форма, жёлтая CTA и 3D-машина. */
 export function DriverSetup({ onComplete }: { onComplete: () => void }) {
   const router = useRouter();
-  const [name, setName] = useState("");
+  const { user } = useSession();
+  const [name, setName] = useState(user?.name || "");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [plate, setPlate] = useState("");

@@ -11,16 +11,9 @@ import { Button, BottomNav, ErrorBanner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { GlassCard, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
+import { Icon } from "@/core/widgets/icons";
 
 const NAVIGATORS = Object.keys(NAVIGATOR_TEXT) as UserProfile["navigator"][];
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-muted" fill="none" aria-hidden="true">
-      <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -32,7 +25,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 type RowProps = {
-  icon: string;
+  icon: "edit" | "phone" | "shield" | "swap" | "logout";
   label: string;
   value?: string | null;
   note?: string | null;
@@ -45,7 +38,7 @@ function Row({ icon, label, value, note, trailing, onClick, disabled }: RowProps
   const content = (
     <>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-        {icon}
+        <Icon name={icon} className="h-6 w-6" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-ink">{label}</span>
@@ -142,7 +135,7 @@ export default function SettingsPage() {
         </GlassCard>
 
         <Group title="Личные данные">
-          <Row icon="✏️" label="Имя" value={user.name} trailing={<Chevron />} onClick={() => setNameOpen((open) => !open)} />
+          <Row icon="edit" label="Имя" value={user.name} trailing={<Icon name="chevron-right" className="h-5 w-5 text-muted" strokeWidth={2} />} onClick={() => setNameOpen((open) => !open)} />
           {nameOpen ? (
             <div className="flex flex-col gap-2 py-3">
               <input
@@ -164,8 +157,8 @@ export default function SettingsPage() {
               {saved ? <div className="text-center text-sm font-semibold text-[#21201F]">Сохранено</div> : null}
             </div>
           ) : null}
-          <Row icon="📱" label="Телефон" value={formatPhone(user.phone)} />
-          <Row icon="🛡️" label="Роль" value="Пассажир" note="Меняется при входе в другой роли или через «Сменить роль»" />
+          <Row icon="phone" label="Телефон" value={formatPhone(user.phone)} />
+          <Row icon="shield" label="Роль" value="Пассажир" note="Меняется при входе в другой роли или через «Сменить роль»" />
         </Group>
 
         <Group title="Карта и навигатор">
@@ -181,11 +174,13 @@ export default function SettingsPage() {
               className="flex w-full items-center gap-3 py-3 text-left transition-opacity disabled:opacity-50"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-                🧭
+                <Icon name="compass" className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{NAVIGATOR_TEXT[n]}</span>
               {user.navigator === n ? (
-                <span className="text-lg font-bold text-[#21201F]" aria-label="Выбрано">✓</span>
+                <span className="text-lg font-bold text-[#21201F]" aria-label="Выбрано">
+                  <Icon name="check" className="h-5 w-5" strokeWidth={2.5} />
+                </span>
               ) : null}
             </button>
           ))}
@@ -193,10 +188,10 @@ export default function SettingsPage() {
 
         {/* Управление аккаунтом — отдельная секция, а не часть навигатора */}
         <Group title="Аккаунт">
-          <Row icon="🔄" label="Сменить роль" trailing={<Chevron />} onClick={switchRole} disabled={signingOut} />
+          <Row icon="swap" label="Сменить роль" trailing={<Icon name="chevron-right" className="h-5 w-5 text-muted" strokeWidth={2} />} onClick={switchRole} disabled={signingOut} />
           <div className="flex items-center gap-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-              🚪
+              <Icon name="logout" className="h-6 w-6" strokeWidth={1.8} />
             </span>
             <button
               type="button"

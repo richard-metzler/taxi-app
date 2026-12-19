@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { LatLng } from "@/core/geo";
 import { buildOrderCollapsedSummary, resolveSheetSwipe, shouldAutoExpandOrderSheet } from "@/core/collapsible";
 import { GlassCard, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
-import { Button, Spinner } from "@/core/widgets/ui";
+import { Button, Spinner, StatusPill } from "@/core/widgets/ui";
+import { Icon } from "@/core/widgets/icons";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { DriverCard } from "@/features/driver_tracking/DriverCard";
 import { useApproachRoute } from "@/features/ride_order/useApproachRoute";
@@ -20,9 +21,9 @@ const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
 
 /** Круглая кнопка над картой: белая поверхность с мягкой тенью. */
 const ROUND_GLOW = {
-  border: "1px solid rgba(33,32,31,0.06)",
+  border: "1px solid rgba(33,32,31,0.05)",
   boxShadow: "0 4px 14px rgba(20,21,23,0.12)",
-};
+} as const;
 
 function statusDescription(status: string, etaMinutes: number | null): string {
   switch (status) {
@@ -56,7 +57,7 @@ export default function OrderPage() {
   const [notice, setNotice] = useState("");
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [flyTo, setFlyTo] = useState<{ point: LatLng; nonce: number } | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const sheetStartYRef = useRef<number | null>(null);
   const previousStatusRef = useRef<OrderStatus | null>(null);
 
@@ -157,7 +158,8 @@ export default function OrderPage() {
               <div className="text-lg font-bold">{driver?.name ?? "Поездка завершена"}</div>
               {driver ? (
                 <div className="flex items-center gap-1 text-sm text-muted">
-                  <span className="text-[#21201F]">★</span> {driver.rating.toFixed(1)}
+                  <Icon name="star" className="h-4 w-4 text-[#FFDB4D]" />
+                  <span className="text-[#21201F]">{driver.rating.toFixed(1)}</span>
                 </div>
               ) : null}
             </div>
@@ -204,7 +206,7 @@ export default function OrderPage() {
           <TuberHeader onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
           <section className="flex flex-1 flex-col items-center justify-center gap-4 px-6 pb-16 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F2C200]/60 bg-[#FFF7D6] text-3xl">
-              ✕
+              <Icon name="close" className="h-8 w-8 text-[#21201F]" strokeWidth={2.5} />
             </div>
             <h2 className="text-[32px] font-bold leading-tight">Заказ отменён</h2>
             <p className="max-w-xs text-[15px] leading-snug text-muted">
@@ -262,6 +264,9 @@ export default function OrderPage() {
     setFlyTo({ point: recenterPoint, nonce: Date.now() });
   };
 
+  // На активном заказе кнопка "Назад" в шапке ведёт домой (не на тот же заказ)
+  const headerBack = () => router.push("/home");
+
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[#F2F3F5] text-ink">
       <div className="absolute inset-0 z-0">
@@ -285,9 +290,10 @@ export default function OrderPage() {
       </div>
       <div className="pointer-events-none relative z-10 flex h-full flex-col">
         <div className="pointer-events-none [&_button]:pointer-events-auto">
-          <TuberHeader onBack={() => router.push("/home")} onProfile={() => router.push("/settings")} />
+          <TuberHeader onBack={headerBack} onProfile={() => router.push("/settings")} />
         </div>
 
+        {/* Компактная плашка статуса вместо дублирующей верхней карточки */}
         <section className="pointer-events-none mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-sm flex-col items-center rounded-[24px] border border-black/[0.06] bg-white/95 px-5 py-3.5 text-center shadow-[0_8px_28px_rgba(20,21,23,0.12)] backdrop-blur-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F2C200]/60 bg-[#FFF7D6] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#21201F]">
             {searching ? <Spinner className="h-4 w-4" /> : null}
@@ -316,7 +322,7 @@ export default function OrderPage() {
             className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-white text-lg text-ink"
             style={ROUND_GLOW}
           >
-            ◎
+            <Icon name="target" className="h-6 w-6" />
           </button>
         </div>
 
@@ -336,7 +342,7 @@ export default function OrderPage() {
                     aria-expanded={false}
                     aria-controls="order-sheet-body"
                     onClick={() => setSheetCollapsed(false)}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
                   >
                     <span className="shrink-0 rounded-full bg-[#FFDB4D] px-2.5 py-1 text-xs font-bold text-[#21201F]">
                       {collapsedSummary.badge}
@@ -359,14 +365,7 @@ export default function OrderPage() {
                   className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#21201F]"
                 >
                   <span>{sheetCollapsed ? "Развернуть" : "Карта"}</span>
-                  <svg
-                    className={`h-4 w-4 transition-transform duration-200 ${sheetCollapsed ? "rotate-180" : ""}`}
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="chevron-down" className={`h-4 w-4 transition-transform duration-200 ${sheetCollapsed ? "rotate-180" : ""}`} strokeWidth={2.2} />
                 </button>
               </div>
             </div>
@@ -409,7 +408,14 @@ export default function OrderPage() {
                   }`}
                 >
                   {sendingExiting ? <Spinner className="h-5 w-5" /> : null}
-                  {order.passengerExitingAt ? "Вы выходите ✓" : "Выхожу"}
+                  {order.passengerExitingAt ? (
+                    <>
+                      <Icon name="check" className="h-5 w-5" strokeWidth={2.5} />
+                      Вы выходите
+                    </>
+                  ) : (
+                    "Выхожу"
+                  )}
                 </button>
                 {exitingError ? (
                   <p className="mt-2 text-center text-xs font-semibold text-[#21201F]" role="alert">

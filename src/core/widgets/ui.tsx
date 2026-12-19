@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; variant?: "primary" | "default" | "danger" };
 
@@ -68,19 +69,19 @@ export function OfflineBanner() {
   );
 }
 
-type NavItem = { href: string; label: string; icon: string };
+type NavItem = { href: string; label: string; icon: IconName };
 
 export const PASSENGER_NAV: NavItem[] = [
-  { href: "/home", label: "Заказ", icon: "🗺️" },
-  { href: "/history", label: "История", icon: "🕓" },
-  { href: "/settings", label: "Профиль", icon: "👤" },
+  { href: "/home", label: "Заказ", icon: "taxi" },
+  { href: "/history", label: "История", icon: "clock" },
+  { href: "/settings", label: "Профиль", icon: "user" },
 ];
 
 /** Нижнее меню водителя. */
 export const DRIVER_NAV: NavItem[] = [
-  { href: "/driver", label: "Заказы", icon: "🚖" },
-  { href: "/driver/history", label: "Поездки", icon: "🕓" },
-  { href: "/driver/settings", label: "Профиль", icon: "⚙️" },
+  { href: "/driver", label: "Заказы", icon: "taxi" },
+  { href: "/driver/history", label: "Поездки", icon: "clock" },
+  { href: "/driver/settings", label: "Профиль", icon: "user" },
 ];
 
 export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
@@ -92,7 +93,7 @@ export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
   // Самый длинный совпавший путь побеждает: на /driver/history подсвечиваются «Поездки», а не «Заказы».
   const deepestHref = items.filter((item) => matches(item.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav className="safe-bottom mx-auto flex w-full max-w-md items-stretch justify-around border-t border-black/[0.06] bg-white px-2 pt-1.5 shadow-[0_-4px_16px_rgba(20,21,23,0.06)]">
+    <nav className="safe-bottom mx-auto flex w-full max-w-md items-stretch justify-around border-t border-black/[0.05] bg-white/95 px-3 pt-1.5 shadow-[0_-6px_22px_rgba(20,21,23,0.07)] backdrop-blur-xl">
       {items.map((item) => {
         const active = matches(item.href) && item.href === deepestHref;
         return (
@@ -100,13 +101,18 @@ export function BottomNav({ items = PASSENGER_NAV }: { items?: NavItem[] }) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 text-xs font-semibold transition-colors ${
-              active ? "text-ink" : "text-muted hover:text-ink"
+            className={`group relative flex min-h-[56px] flex-1 flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors ${
+              active ? "text-ink" : "text-[#8A8A8E] hover:text-ink"
             }`}
           >
-            <span className="text-xl leading-none">{item.icon}</span>
+            <span
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200 ${
+                active ? "bg-[#FFDB4D]" : "bg-transparent group-active:bg-[#F2F3F5]"
+              }`}
+            >
+              <Icon name={item.icon} className="h-[21px] w-[21px]" strokeWidth={active ? 2 : 1.7} />
+            </span>
             {item.label}
-            {active ? <span className="absolute -bottom-0.5 h-1 w-6 rounded-full bg-[#FFDB4D]" aria-hidden="true" /> : null}
           </Link>
         );
       })}
@@ -119,7 +125,7 @@ export function PageHeader({ title, back }: { title: string; back?: string }) {
     <header className="flex items-center gap-3 px-4 pt-4 pb-2">
       {back ? (
         <Link href={back} className="neo-btn flex h-11 w-11 items-center justify-center text-xl" aria-label="Назад">
-          ←
+          <Icon name="arrow-left" className="h-5 w-5" />
         </Link>
       ) : null}
       <h1 className="text-xl font-bold">{title}</h1>

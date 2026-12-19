@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Spinner } from "@/core/widgets/ui";
-import { BrandMark } from "@/core/widgets/BrandMark";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
+import { Icon } from "@/core/widgets/icons";
 import { formatDuration, formatMoney, type TariffQuoteView } from "@/shared/types";
 
 type Props = {
@@ -17,22 +17,22 @@ type Props = {
 };
 
 const OPTIONS = [
-  { icon: "👶", title: "Детское кресло", action: "С детьми" },
-  { icon: "🐾", title: "С питомцем", action: "+" },
-  { icon: "🎿", title: "Лыжи или сноуборд", action: "Комфорт" },
+  { icon: "baby" as const, title: "Детское кресло", action: "С детьми" },
+  { icon: "paw" as const, title: "С питомцем", action: "+" },
+  { icon: "ski" as const, title: "Лыжи или сноуборд", action: "Комфорт" },
 ];
 
 const ROWS = [
-  { icon: "📅", title: "Оформить предзаказ", subtitle: "Запланировать поездку на своё время" },
-  { icon: "💬", title: "Комментарий водителю", subtitle: null },
-  { icon: "👤", title: "Заказ другому человеку", subtitle: null },
-  { icon: "♿", title: "Специальные возможности", subtitle: "Инвалидное кресло, помощь в поиске машины…" },
+  { icon: "calendar" as const, title: "Оформить предзаказ", subtitle: "Запланировать поездку на своё время" },
+  { icon: "comment" as const, title: "Комментарий водителю", subtitle: null },
+  { icon: "user" as const, title: "Заказ другому человеку", subtitle: null },
+  { icon: "accessibility" as const, title: "Специальные возможности", subtitle: "Инвалидное кресло, помощь в поиске машины…" },
 ];
 
 const ROUND_GLOW = {
-  border: "1px solid rgba(33,32,31,0.06)",
-  boxShadow: "0 4px 14px rgba(20,21,23,0.12)",
-};
+  border: "1px solid rgba(33,32,31,0.05)",
+  boxShadow: "0 4px 16px rgba(20,21,23,0.12)",
+} as const;
 
 /** Экран деталей заказа: открывается кнопкой справа от основного действия. */
 export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, tariff, onOrder, ordering }: Props) {
@@ -45,7 +45,7 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
     <main className="fixed inset-0 z-[2000] flex h-dvh w-full flex-col overflow-hidden bg-[#F2F3F5] text-ink">
       <TuberBackdrop />
 
-      {/* Шапка эталона: Back / логотип / профиль */}
+      {/* Шапка: Back / логотип / профиль */}
       <div className="relative z-10">
         <TuberHeader
           onBack={onClose}
@@ -95,14 +95,14 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
               {tariff ? formatDuration(tariff.pickupEtaSeconds) : "—"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted">Для коротких поездок · ♿ 4</p>
+          <p className="mt-1 text-sm text-muted">Для коротких поездок · <Icon name="accessibility" className="inline h-4 w-4" strokeWidth={2} /> 4</p>
           <div className="mt-4 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => unavailable("Детализация цены")}
               className="text-2xl font-bold text-ink"
             >
-              ⚡ {tariff ? formatMoney(tariff.price) : "—"} · {tariff ? formatDuration(tariff.pickupEtaSeconds) : "—"} ›
+              {tariff ? formatMoney(tariff.price) : "—"} · {tariff ? formatDuration(tariff.pickupEtaSeconds) : "—"} ‹
             </button>
             <button
               type="button"
@@ -110,7 +110,7 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
               onClick={() => unavailable("Информация о тарифе")}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#21201F]/10 bg-[#F2F3F5] text-sm font-bold text-muted"
             >
-              i
+              <Icon name="info" className="h-5 w-5" />
             </button>
           </div>
         </GlassCard>
@@ -124,10 +124,12 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
                 onClick={() => unavailable(option.title)}
                 className="flex w-full flex-col gap-3 text-left"
               >
-                <span className="text-3xl" aria-hidden="true">{option.icon}</span>
+                <span className="text-3xl" aria-hidden="true">
+                  <Icon name={option.icon} className="h-8 w-8" strokeWidth={1.6} />
+                </span>
                 <span className="text-sm font-semibold text-ink">{option.title}</span>
                 <span className="flex items-center justify-between rounded-full border border-[#21201F]/10 bg-[#F2F3F5] px-3 py-2 text-xs font-semibold text-[#21201F]">
-                  {option.action} <span aria-hidden="true">›</span>
+                  {option.action} <Icon name="chevron-right" className="h-4 w-4" strokeWidth={2} />
                 </span>
               </button>
             </GlassCard>
@@ -143,12 +145,14 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
               onClick={() => unavailable(row.title)}
               className={`flex w-full items-center gap-3 px-4 py-4 text-left ${index > 0 ? "border-t border-[#21201F]/10" : ""}`}
             >
-              <span className="text-xl" aria-hidden="true">{row.icon}</span>
+              <span className="text-xl" aria-hidden="true">
+                <Icon name={row.icon} className="h-6 w-6" strokeWidth={1.8} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold text-ink">{row.title}</span>
                 {row.subtitle ? <span className="block text-xs text-muted">{row.subtitle}</span> : null}
               </span>
-              <span className="text-xl text-muted" aria-hidden="true">›</span>
+              <Icon name="chevron-right" className="h-5 w-5 text-muted" strokeWidth={2} />
             </button>
           ))}
         </GlassCard>
@@ -156,14 +160,13 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
         {notice ? <p className="mt-3 text-center text-sm text-danger">{notice}</p> : null}
       </div>
 
-      {/* Нижнее действие */}
-      <GlassCard className="mx-0 mb-0 mt-0 flex shrink-0 items-center gap-3 !rounded-none border-x-0 border-b-0 border-t border-black/[0.06] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-none">
-        <BrandMark className="h-12 w-12 shrink-0" />
+      {/* Нижнее действие: CTA без BrandMark, отдельная круглая кнопка закрытия */}
+      <GlassCard className="mx-0 mb-0 mt-0 flex shrink-0 items-center gap-2.5 !rounded-none border-x-0 border-b-0 border-t border-black/[0.06] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-none">
         <button
           type="button"
           onClick={onOrder}
           disabled={!tariff || ordering}
-          className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#FFDB4D] text-[17px] font-bold text-[#21201F] shadow-[0_4px_12px_rgba(20,21,23,0.10)] transition active:scale-[0.99] disabled:opacity-50"
+          className="flex h-[54px] flex-1 items-center justify-center gap-2 rounded-[18px] bg-[#FFDB4D] text-[17px] font-extrabold text-[#21201F] shadow-[0_6px_18px_rgba(242,194,0,0.32)] transition duration-150 active:scale-[0.99] disabled:shadow-none disabled:opacity-45"
         >
           {ordering ? <Spinner className="h-5 w-5" /> : null}
           Заказать
@@ -172,10 +175,10 @@ export function OrderDetailsSheet({ open, onClose, pickupText, destinationText, 
           type="button"
           aria-label="Закрыть детали"
           onClick={onClose}
-          className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#F2F3F5] text-xl text-ink"
+          className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-[#F2F3F5] text-ink transition active:scale-95"
           style={ROUND_GLOW}
         >
-          ⌄
+          <Icon name="chevron-down" className="h-[22px] w-[22px]" />
         </button>
       </GlassCard>
     </main>

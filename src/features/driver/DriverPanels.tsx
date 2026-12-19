@@ -9,6 +9,7 @@ import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
 import { WaitingTimer } from "@/features/waiting/WaitingTimer";
 import { driverStatusText, type AvailableOrderView, type DriverOrderView, type DriverStateView } from "@/shared/driver-types";
 import { formatDistance, formatDuration, formatMoney, NAVIGATOR_TEXT, type UserProfile } from "@/shared/types";
+import { Icon } from "@/core/widgets/icons";
 
 /** Нейтральная подложка вокруг круглых действий. */
 const ACCENT_RING = {
@@ -222,7 +223,7 @@ export function OnlinePanel({
   );
 }
 
-/** Панель текущего заказа: крупный таймер, кольцевые действия и шаги поездки. */
+/** Панель текущего заказа: крупный таймер, круглые действия и шаги поездки. */
 export function ActiveOrderPanel({
   order,
   serverNow,
@@ -274,8 +275,8 @@ export function ActiveOrderPanel({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <RoundItem glyph="📞" label="Позвонить" href={`tel:${order.passenger.phone}`} />
-          {order.canDecline ? <RoundItem glyph="✕" label="Отмена" onClick={onDecline} /> : null}
+          <RoundItem glyph={<Icon name="phone" className="h-6 w-6" strokeWidth={2} />} label="Позвонить" href={`tel:${order.passenger.phone}`} />
+          {order.canDecline ? <RoundItem glyph={<Icon name="close" className="h-6 w-6" strokeWidth={2.5} />} label="Отмена" onClick={onDecline} /> : null}
         </div>
       </GlassCard>
 
@@ -336,8 +337,8 @@ export function ActiveOrderPanel({
         rel="noopener noreferrer"
         className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-[#F2F3F5] px-4 py-3 text-sm font-semibold text-[#21201F] "
       >
-        <span aria-hidden="true">🧭</span>
-        Открыть в навигаторе: {NAVIGATOR_TEXT[navigator]} ↗
+        <Icon name="compass" className="h-5 w-5" />
+        Открыть в навигаторе: {NAVIGATOR_TEXT[navigator]} ‹
       </a>
 
       {order.nextAction ? (

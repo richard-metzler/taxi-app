@@ -39,14 +39,33 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family:
-    system-ui,
     -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Text",
     "Segoe UI",
     Roboto,
     "Helvetica Neue",
     Arial,
     sans-serif;
+  font-feature-settings: "kern";
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #21201f;
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -256,4 +275,54 @@ body {
 }
 .zoom-in-95 {
   animation-name: ui-zoom-in-95;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 0.32s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-card-in {
+  animation: card-in 0.24s ease-out both;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, #eceef1 25%, #f7f8fa 45%, #eceef1 65%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Карта: плавное появление маршрута и мягкая тень под панелями. */
+.leaflet-fade-anim .leaflet-popup {
+  transition: opacity 0.2s linear;
+}
+.map-sheet-shadow {
+  box-shadow: 0 -8px 30px rgba(20, 21, 23, 0.12);
 }

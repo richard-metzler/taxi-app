@@ -9,6 +9,7 @@ import { formatMoney, ORDER_STATUS_TEXT, type OrderSummary } from "@/shared/type
 import { BottomNav, ErrorBanner, Spinner, StatusPill } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
+import { Icon } from "@/core/widgets/icons";
 
 type Filter = "all" | "active" | "completed" | "cancelled";
 
@@ -25,14 +26,6 @@ function formatDate(iso: string): string {
 
 function toneOf(status: OrderSummary["status"]): "success" | "danger" | "accent" {
   return status === "completed" ? "success" : status === "cancelled" ? "danger" : "accent";
-}
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-muted" fill="none" aria-hidden="true">
-      <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
 }
 
 export default function HistoryPage() {
@@ -167,7 +160,7 @@ export default function HistoryPage() {
                     {[o.driverName, o.vehicle].filter(Boolean).join(" · ") || "Водитель не назначен"}
                   </div>
                 </div>
-                <Chevron />
+                <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-muted" strokeWidth={2} />
               </div>
             </GlassCard>
           </Link>

@@ -12,6 +12,7 @@ import { formatPhone } from "@/core/phone";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { BottomNav, Button, DRIVER_NAV, ErrorBanner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
+import { Icon } from "@/core/widgets/icons";
 
 const NAVIGATORS = Object.keys(NAVIGATOR_TEXT) as UserProfile["navigator"][];
 
@@ -24,11 +25,11 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Row({ icon, label, value }: { icon: string; label: string; value?: string | null }) {
+function Row({ icon, label, value }: { icon: "edit" | "phone" | "car"; label: string; value?: string | null }) {
   return (
     <div className="flex items-center gap-3 py-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-        {icon}
+        <Icon name={icon} className="h-6 w-6" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-ink">{label}</span>
@@ -130,7 +131,7 @@ export default function DriverSettingsPage() {
         </GlassCard>
 
         <Group title="Личные данные">
-          <Row icon="✏️" label="Имя" value={name || user.name} />
+          <Row icon="edit" label="Имя" value={name || user.name} />
           <div className="flex flex-col gap-2 py-3">
             <input
               id="driver-name"
@@ -151,7 +152,7 @@ export default function DriverSettingsPage() {
             </Button>
             {saved ? <div className="text-center text-sm font-semibold text-[#21201F]">Сохранено</div> : null}
           </div>
-          <Row icon="📱" label="Телефон" value={formatPhone(user.phone)} />
+          <Row icon="phone" label="Телефон" value={formatPhone(user.phone)} />
         </Group>
 
         <Group title="Автомобиль">
@@ -188,11 +189,13 @@ export default function DriverSettingsPage() {
               className="flex w-full items-center gap-3 py-3 text-left transition-opacity disabled:opacity-50"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-                🧭
+                <Icon name="compass" className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{NAVIGATOR_TEXT[n]}</span>
               {user.navigator === n ? (
-                <span className="text-lg font-bold text-[#21201F]" aria-label="Выбрано">✓</span>
+                <span className="text-lg font-bold text-[#21201F]" aria-label="Выбрано">
+                  <Icon name="check" className="h-5 w-5" strokeWidth={2.5} />
+                </span>
               ) : null}
             </button>
           ))}
@@ -202,7 +205,7 @@ export default function DriverSettingsPage() {
         <Group title="Аккаунт">
           <div className="flex items-center gap-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-              🔄
+              <Icon name="swap" className="h-6 w-6" strokeWidth={1.8} />
             </span>
             <button
               type="button"
@@ -215,7 +218,7 @@ export default function DriverSettingsPage() {
           </div>
           <div className="flex items-center gap-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F2F3F5] text-lg" aria-hidden="true">
-              🚪
+              <Icon name="logout" className="h-6 w-6" strokeWidth={1.8} />
             </span>
             <button
               type="button"

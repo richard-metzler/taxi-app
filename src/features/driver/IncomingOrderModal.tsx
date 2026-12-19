@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { formatMoney, formatDistance, formatDuration } from "@/shared/types";
 import { Button } from "@/core/widgets/ui";
-import { GlassCard } from "@/core/widgets/TuberUI";
+import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
 import { SwipeButton } from "@/core/widgets/SwipeButton";
 import { TuberRing } from "@/features/driver/DriverPanels";
 import type { AvailableOrderView } from "@/shared/driver-types";
+import { Icon } from "@/core/widgets/icons";
 
 const OFFER_SECONDS = 10;
 

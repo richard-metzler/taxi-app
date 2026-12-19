@@ -10,6 +10,7 @@ import { completedIncome } from "@/core/driver-income";
 import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/TuberUI";
 import { BottomNav, DRIVER_NAV, ErrorBanner, Spinner, StatusPill } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
+import { Icon } from "@/core/widgets/icons";
 
 type Period = "today" | "week" | "all";
 

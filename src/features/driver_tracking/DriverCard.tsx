@@ -2,6 +2,7 @@
 
 import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
 import { formatDistance, formatDuration, type DriverView } from "@/shared/types";
+import { Icon } from "@/core/widgets/icons";
 
 /** Карточка водителя и автомобиля в светлой теме. Обновляются только изменившиеся значения. */
 export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: boolean }) {
@@ -13,12 +14,16 @@ export function DriverCard({ driver, showEta }: { driver: DriverView; showEta: b
           // eslint-disable-next-line @next/next/no-img-element
           <img src={driver.photoUrl} alt={driver.name} className="h-full w-full object-cover" />
         ) : (
-          driver.name.charAt(0) || "👤"
+          driver.name.charAt(0) || <Icon name="user" className="h-7 w-7" />
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <div className="truncate text-base font-extrabold text-ink">{driver.name}</div>
+          <span className="flex items-center gap-1 text-sm text-muted">
+            <Icon name="star" className="h-4 w-4 text-[#FFDB4D]" />
+            {driver.rating.toFixed(1)}
+          </span>
         </div>
         {v ? (
           <div className="flex items-center gap-1.5 text-sm text-muted">

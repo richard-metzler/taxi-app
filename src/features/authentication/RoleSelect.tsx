@@ -11,6 +11,7 @@ import { useSession } from "@/shared/session";
 import type { AppRole } from "@/shared/role";
 import type { UserProfile } from "@/shared/types";
 import { enableMaxAutoLogin } from "@/shared/max-login";
+import { Icon } from "@/core/widgets/icons";
 
 /** Минимальный интерфейс MAX Bridge: unsafe-данные — только для подсказок в интерфейсе. */
 type MaxWebApp = {
@@ -57,9 +58,9 @@ function readMaxInitData(): string | null {
   return null;
 }
 
-const OPTIONS: { role: AppRole; icon: string; title: string; text: string }[] = [
-  { role: "passenger", icon: "🧍", title: "Я пассажир", text: "Заказать поездку по городу" },
-  { role: "driver", icon: "🚖", title: "Я водитель", text: "Принимать заказы и возить пассажиров" },
+const OPTIONS: { role: AppRole; icon: "user" | "taxi"; title: string; text: string }[] = [
+  { role: "passenger", icon: "user", title: "Я пассажир", text: "Заказать поездку по городу" },
+  { role: "driver", icon: "taxi", title: "Я водитель", text: "Принимать заказы и возить пассажиров" },
 ];
 
 export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserProfile) => void }) {
@@ -202,14 +203,14 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
                 className="group flex min-h-24 items-center gap-4 rounded-[22px] border border-black/[0.06] bg-[#F2F3F5] p-4 text-left transition hover:border-[#F2C200]/60 active:scale-[0.99] disabled:opacity-50"
               >
                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FFDB4D] text-3xl" aria-hidden="true">
-                  {option.icon}
+                  <Icon name={option.icon} className="h-7 w-7" strokeWidth={1.6} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-bold text-ink">{option.title}</span>
                   <span className="block text-sm leading-snug text-muted">{option.text}</span>
                 </span>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFDB4D] text-lg font-bold text-[#21201F]" aria-hidden="true">
-                  →
+                  <Icon name="chevron-right" className="h-5 w-5" strokeWidth={2.2} />
                 </span>
               </button>
             ))}

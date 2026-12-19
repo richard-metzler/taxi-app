@@ -21,6 +21,7 @@ import { ActiveOrderPanel, OfflinePanel, OnlinePanel } from "@/features/driver/D
 import { DriverSetup } from "@/features/driver/DriverSetup";
 import { IncomingOrderModal } from "@/features/driver/IncomingOrderModal";
 import { ConfirmModal } from "@/core/widgets/ConfirmModal";
+import { Icon } from "@/core/widgets/icons";
 
 const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
 
@@ -270,7 +271,7 @@ export default function DriverHomePage() {
         <div className="relative z-10 flex flex-1 items-center justify-center p-6">
           <GlassCard className="w-full max-w-md p-8 text-center">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F2C200]/60 bg-[#FFF7D6] text-3xl">
-              ⏳
+              <Icon name="clock" className="h-8 w-8 text-[#21201F]" />
             </div>
             <h1 className="mb-2 text-2xl font-black text-ink">Анкета на модерации</h1>
             <p className="text-sm text-muted">Мы проверяем ваши документы. Обычно это занимает до 24 часов.</p>
@@ -338,7 +339,7 @@ export default function DriverHomePage() {
               <div className="leading-tight">
                 <div className="text-sm font-extrabold text-ink">{isOnline ? "На линии" : "Не на линии"}</div>
                 <div className="text-[10px] text-muted">
-                  {currentOrder ? "Активный заказ" : isOnline ? "Приоритет: высокий" : "Приоритет: обычный"}
+                  {currentOrder ? "Активный заказ" : isOnline ? "Заказы приходят автоматически" : "Готов к выходу на линию"}
                 </div>
               </div>
             </div>
@@ -355,7 +356,7 @@ export default function DriverHomePage() {
         {userPosition ? (
           <div className="absolute right-5 top-[10rem] z-20">
             <RoundAction
-              glyph="◎"
+              glyph={<Icon name="target" className="h-6 w-6" />}
               label="Я здесь"
               onClick={async () => {
                 // На линии позиция уже свежая из watchPosition; без линии запрашиваем заново.
@@ -472,14 +473,7 @@ export default function DriverHomePage() {
                 className="flex min-h-10 items-center gap-1.5 rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3 py-2 text-xs font-bold text-[#21201F]"
               >
                 <span>{collapsed ? "Развернуть" : "Карта"}</span>
-                <svg
-                  className={`h-4 w-4 transition-transform duration-200 ${collapsed ? "rotate-180" : ""}`}
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="chevron-down" className={`h-4 w-4 transition-transform duration-200 ${collapsed ? "rotate-180" : ""}`} strokeWidth={2.2} />
               </button>
             </div>
           </div>
@@ -526,13 +520,10 @@ export default function DriverHomePage() {
           </div>
         </GlassCard>
 
-        {!collapsed ? (
-          <div className="pointer-events-auto z-40">
-            <BottomNav items={DRIVER_NAV} />
-          </div>
-        ) : (
-          <div className="safe-bottom" />
-        )}
+        {/* Нижняя навигация всегда доступна (даже при свёрнутой панели) */}
+        <div className="pointer-events-auto z-40">
+          <BottomNav items={DRIVER_NAV} />
+        </div>
       </div>
     </main>
   );

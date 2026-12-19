@@ -10,6 +10,7 @@ import { PASSWORD_MAX_LENGTH } from "@/core/password-policy";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { Button, ErrorBanner } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt, TuberBackdrop } from "@/core/widgets/TuberUI";
+import { Icon } from "@/core/widgets/icons";
 
 type Props = { role: AppRole; notice?: string | null };
 
@@ -142,8 +143,9 @@ export function LoginFlow({ role, notice }: Props) {
           <BrandMark className="h-16 w-16 drop-shadow-[0_8px_18px_rgba(20,21,23,0.12)]" />
           <span className="text-[36px] font-black leading-none tracking-tight">рядом</span>
           <div className="flex items-center gap-3 text-sm">
-            <span id="auth-role-badge" className="rounded-full border border-[#F2C200]/60 bg-[#FFF7D6] px-3 py-1 text-xs font-bold text-[#21201F]">
-              {isDriver ? "🚖 Водитель" : "🧍 Пассажир"}
+            <span id="auth-role-badge" className="rounded-full border border-[#F2C200]/60 bg-[#FFF7D6] px-3 py-1 text-xs font-bold text-[#21201F] flex items-center gap-1.5">
+              <Icon name={isDriver ? "taxi" : "user"} className="h-4 w-4" strokeWidth={2} />
+              {isDriver ? "Водитель" : "Пассажир"}
             </span>
             <button
               type="button"
