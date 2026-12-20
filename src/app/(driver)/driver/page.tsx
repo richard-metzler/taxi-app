@@ -50,26 +50,17 @@ export default function DriverHomePage() {
   const [collapsed, setCollapsed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<{ point: LatLng; nonce: number } | null>(null);
-  const previousOrderId = useRef<string | null>(null);
-  const centered = useRef(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const sheetStartY = useRef<number | null>(null);
-
   const [incomingOrder, setIncomingOrder] = useState<AvailableOrderView | null>(null);
   const [declineModalOpen, setDeclineModalOpen] = useState(false);
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declinedIds, setDeclinedIds] = useState<Set<string>>(() => new Set());
 
   const currentOrder = state?.currentOrder ?? null;
-  // Актуальные значения для обработчика размонтирования (эффект с пустыми зависимостями).
-  const isOnlineRef = useRef(isOnline);
-  const currentOrderRef = useRef(currentOrder);
-  useEffect(() => {
-    isOnlineRef.current = isOnline;
-  }, [isOnline]);
-  useEffect(() => {
-    currentOrderRef.current = currentOrder;
-  }, [currentOrder]);
+  const previousOrderId = useRef<string | null>(null);
+  const centered = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const sheetStartY = useRef<number | null>(null);
+
   const selected = available.find((order) => order.id === selectedId) ?? null;
   const filteredAvailable = available.filter((o) => !declinedIds.has(o.id));
 
@@ -188,21 +179,6 @@ export default function DriverHomePage() {
       }
     });
   }, [filteredAvailable, currentOrder, incomingOrder]);
-
-  // При уходе со страницы (размонтировании) снимаем водителя с линии.
-  // Эффект монтируется один раз: переключение isOnline и StrictMode не снимают с линии.
-  // Во время активного заказа сервер всё равно запрещает уход с линии, поэтому запрос не шлём.
-  useEffect(() => {
-    return () => {
-      if (!isOnlineRef.current || currentOrderRef.current) return;
-      // Вызываем API без await (fire-and-forget), чтобы не блокировать переход
-      import("@/shared/api")
-        .then(({ api }) => {
-          api.driver.setStatus(false).catch(() => {});
-        })
-        .catch(() => {});
-    };
-  }, []);
 
   // Свайп шапки сворачивает/разворачивает панель, как в эталоне.
   const onSheetPointerDown = (event: PointerEvent<HTMLDivElement>) => {

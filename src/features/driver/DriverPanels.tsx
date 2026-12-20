@@ -223,7 +223,7 @@ export function OnlinePanel({
   );
 }
 
-/** Панель текущего заказа: крупный таймер, круглые действия и шаги поездки. */
+/** Панель текущего заказа: крупный таймер, кнопки действий ПЕРЕД блоком пассажира. */
 export function ActiveOrderPanel({
   order,
   serverNow,
@@ -312,35 +312,7 @@ export function ActiveOrderPanel({
         </GlassCard>
       ) : null}
 
-      <GlassCard className="flex items-center gap-3 p-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#FFDB4D] bg-[#FFF7D6] text-lg font-black text-[#21201F]">
-          {order.passenger.name.charAt(0)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Пассажир</div>
-          <div className="truncate font-extrabold text-ink">{order.passenger.name}</div>
-        </div>
-        <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3.5 py-2.5 text-sm font-semibold text-[#21201F] ">
-          {formatPhone(order.passenger.phone)}
-        </a>
-      </GlassCard>
-
-      <GlassCard className="flex flex-col gap-3 p-4">
-        <PointRow mark="А" label="Подача" address={order.pickup.address} />
-        <div className="ml-3 h-4 w-px bg-[#21201F]/10" aria-hidden="true" />
-        <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="light" />
-      </GlassCard>
-
-      <a
-        href={navigatorUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-[#F2F3F5] px-4 py-3 text-sm font-semibold text-[#21201F] "
-      >
-        <Icon name="compass" className="h-5 w-5" />
-        Открыть в навигаторе: {NAVIGATOR_TEXT[navigator]} ‹
-      </a>
-
+      {/* Кнопки действий — выше блока пассажира, чтобы были видны без прокрутки */}
       {order.nextAction ? (
         <>
           <Button
@@ -369,6 +341,35 @@ export function ActiveOrderPanel({
           ) : null}
         </>
       ) : null}
+
+      <GlassCard className="flex items-center gap-3 p-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#FFDB4D] bg-[#FFF7D6] text-lg font-black text-[#21201F]">
+          {order.passenger.name.charAt(0)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Пассажир</div>
+          <div className="truncate font-extrabold text-ink">{order.passenger.name}</div>
+        </div>
+        <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3.5 py-2.5 text-sm font-semibold text-[#21201F] ">
+          {formatPhone(order.passenger.phone)}
+        </a>
+      </GlassCard>
+
+      <GlassCard className="flex flex-col gap-3 p-4">
+        <PointRow mark="А" label="Подача" address={order.pickup.address} />
+        <div className="ml-3 h-4 w-px bg-[#21201F]/10" aria-hidden="true" />
+        <PointRow mark="Б" label="Назначение" address={order.destination.address} tone="light" />
+      </GlassCard>
+
+      <a
+        href={navigatorUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-[#F2F3F5] px-4 py-3 text-sm font-semibold text-[#21201F] "
+      >
+        <Icon name="compass" className="h-5 w-5" />
+        Открыть в навигаторе: {NAVIGATOR_TEXT[navigator]} ‹
+      </a>
     </section>
   );
 }

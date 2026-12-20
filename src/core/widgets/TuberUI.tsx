@@ -25,7 +25,7 @@ export function TuberHeader({
   iconBack?: boolean;
 }) {
   return (
-    <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-2 text-ink">
+    <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+4px)] pb-1.5 text-ink">
       <div className="relative z-30 flex min-w-0 items-center gap-2">
         {onBack ? (
           <button
@@ -46,7 +46,7 @@ export function TuberHeader({
       </div>
       {brand ? (
         <span
-          className={`pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+12px)] flex h-11 -translate-x-1/2 items-center rounded-full border border-black/[0.04] bg-white/95 px-4 text-[19px] font-black tracking-tight text-ink shadow-[0_4px_16px_rgba(20,21,23,0.10)] backdrop-blur ${
+          className={`pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+4px)] flex h-11 -translate-x-1/2 items-center rounded-full border border-black/[0.04] bg-white/95 px-4 text-[19px] font-black tracking-tight text-ink shadow-[0_4px_16px_rgba(20,21,23,0.10)] backdrop-blur ${
             leading ? "max-[359px]:hidden" : ""
           }`}
         >
