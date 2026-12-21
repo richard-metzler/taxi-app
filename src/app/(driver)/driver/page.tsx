@@ -46,6 +46,7 @@ export default function DriverHomePage() {
     accept,
     openDecline,
     actionError: offerError,
+    clearActionError,
   } = useDriverLive();
   const { position: geoPosition, locate } = useGeolocation();
   const isOnline = state?.driver.isOnline ?? false;
@@ -107,6 +108,7 @@ export default function DriverHomePage() {
   const goOnline = async () => {
     setBusy(true);
     setActionError(null);
+    clearActionError();
     setNotice(null);
     try {
       const point = await locate();
@@ -127,6 +129,7 @@ export default function DriverHomePage() {
   const goOffline = async () => {
     setBusy(true);
     setActionError(null);
+    clearActionError();
     setNotice(null);
     try {
       await api.driver.setStatus(false);
@@ -143,6 +146,7 @@ export default function DriverHomePage() {
     if (!currentOrder) return;
     setBusy(true);
     setActionError(null);
+    clearActionError();
     setNotice(null);
     try {
       await api.driver.action(currentOrder.id, action);

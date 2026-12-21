@@ -28,10 +28,15 @@ export function IncomingOrderModal({
 }) {
   const [secondsLeft, setSecondsLeft] = useState(OFFER_SECONDS);
   const onExpireRef = useRef(onExpire);
+  const isAcceptingRef = useRef(isAccepting);
 
   useEffect(() => {
     onExpireRef.current = onExpire;
   }, [onExpire]);
+
+  useEffect(() => {
+    isAcceptingRef.current = isAccepting;
+  }, [isAccepting]);
 
   useEffect(() => {
     let current = OFFER_SECONDS;
@@ -39,6 +44,9 @@ export function IncomingOrderModal({
     // setState вызывается в микрозадаче, а не синхронно в эффекте.
     void Promise.resolve().then(() => setSecondsLeft(current));
     const timer = setInterval(() => {
+      // Пока заказ в работе, отсчёт на паузе: на медленной сети таймер не должен
+      // успеть уйти в declineOffer параллельно с ещё летящим accept.
+      if (isAcceptingRef.current) return;
       current -= 1;
       setSecondsLeft(Math.max(0, current));
       if (current <= 0) {
