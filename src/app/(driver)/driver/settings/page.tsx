@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/shared/api";
 import { useRequireAuth, useSession } from "@/shared/session";
 import { clearStoredRole } from "@/shared/role";
-import type { DriverStateView } from "@/shared/driver-types";
 import { NAVIGATOR_TEXT, type UserProfile } from "@/shared/types";
 import { BrandMark } from "@/core/widgets/BrandMark";
 import { formatPhone } from "@/core/phone";
@@ -13,6 +12,7 @@ import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/T
 import { BottomNav, Button, DRIVER_NAV, ErrorBanner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { Icon } from "@/core/widgets/icons";
+import { useDriverLive } from "@/features/driver/DriverLive";
 
 const NAVIGATORS = Object.keys(NAVIGATOR_TEXT) as UserProfile["navigator"][];
 
@@ -45,34 +45,20 @@ export default function DriverSettingsPage() {
   const { user } = useRequireAuth();
   const { setUser, signOut } = useSession();
   const [name, setName] = useState("");
-  const [profile, setProfile] = useState<DriverStateView["driver"] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Отдельный флаг ошибки загрузки профиля: без него блок авто навсегда показывал «Загрузка…».
-  const [profileError, setProfileError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const loadProfile = useCallback(async () => {
-    setProfileError(false);
-    try {
-      const state = await api.driver.state();
-      setProfile(state.driver);
-    } catch (cause) {
-      setProfileError(true);
-      setError(cause instanceof ApiError ? cause.message : "Не удалось загрузить профиль");
-    }
-  }, []);
+  // Профиль и опрос приходят из layout (DriverLiveProvider): отдельный запрос
+  // при монтировании не нужен, retry — это обычный reload общего опроса.
+  const { state, error: liveError, reload, actionError } = useDriverLive();
+  const driver = state?.driver ?? null;
 
   useEffect(() => {
     if (!user) return;
     void Promise.resolve().then(() => setName(user.name));
   }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
-    void Promise.resolve().then(loadProfile);
-  }, [user, loadProfile]);
 
   if (!user) {
     return <SplashScreen />;
@@ -111,7 +97,7 @@ export default function DriverSettingsPage() {
     }
   };
 
-  const vehicle = profile?.vehicle;
+  const vehicle = driver?.vehicle;
 
   return (
     <main className="relative flex min-h-dvh w-full flex-col bg-[#F2F3F5] text-ink">
@@ -176,10 +162,12 @@ export default function DriverSettingsPage() {
                 </span>
               </span>
             </div>
-          ) : profileError ? (
+          ) : driver ? (
+            <div className="py-3 text-sm text-muted">Автомобиль не указан</div>
+          ) : liveError ? (
             <button
               type="button"
-              onClick={() => void loadProfile()}
+              onClick={() => void reload()}
               className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-black/[0.06] bg-[#F2F3F5] px-4 py-3 text-sm font-semibold text-[#21201F] transition active:scale-[0.99]"
             >
               Не удалось загрузить автомобиль · Повторить
@@ -245,7 +233,10 @@ export default function DriverSettingsPage() {
           </div>
         </Group>
 
-        {error ? <ErrorBanner message={error} /> : null}
+        {/* Ошибки сохранения/выхода и действия с заказом из общего слоя */}
+        {[error, actionError].filter(Boolean).join(" · ") ? (
+          <ErrorBanner message={[error, actionError].filter(Boolean).join(" · ")} />
+        ) : null}
       </div>
 
       <div className="sticky bottom-0 z-40">

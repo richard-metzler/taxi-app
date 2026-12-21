@@ -26,8 +26,14 @@ test("клиент: уход с линии только по явному дей
 
   const goOfflineAt = page.indexOf("const goOffline");
   const callAt = page.indexOf("setStatus(false)");
+  // Граница — следующий обработчик после goOffline (accept теперь в общем слое).
+  const nextHandlerAt = page.indexOf("const act", goOfflineAt);
   assert.ok(goOfflineAt >= 0, "должен существовать явный обработчик goOffline");
-  assert.ok(callAt > goOfflineAt && callAt < page.indexOf("const accept"), "setStatus(false) должен вызываться только внутри goOffline");
+  assert.ok(callAt > goOfflineAt && nextHandlerAt > goOfflineAt && callAt < nextHandlerAt, "setStatus(false) должен вызываться только внутри goOffline");
+
+  // Общий слой (layout) опрашивает и передаёт позицию, но не снимает с линии.
+  const live = read("src/features/driver/DriverLive.tsx");
+  assert.ok(!live.includes("setStatus(false)"), "DriverLiveProvider не должен снимать водителя с линии");
 
   // Эффект размонтирования, снимавший водителя с линии при уходе со страницы, удалён.
   assert.ok(!page.includes("При уходе со страницы"), "не должен существовать авто-уход с линии при размонтировании");

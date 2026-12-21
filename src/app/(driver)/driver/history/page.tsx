@@ -11,6 +11,7 @@ import { GlassCard, TaxiArt, TuberBackdrop, TuberHeader } from "@/core/widgets/T
 import { BottomNav, DRIVER_NAV, ErrorBanner, Spinner, StatusPill } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { Icon } from "@/core/widgets/icons";
+import { useDriverLive } from "@/features/driver/DriverLive";
 
 type Period = "today" | "week" | "all";
 
@@ -54,6 +55,11 @@ export default function DriverHistoryPage() {
   const [items, setItems] = useState<DriverTripView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("today");
+
+  // Ошибки действий с оффером (приём/отказ) приходят из layout: заказ можно
+  // принять или отклонить и прямо из этой истории, поэтому причина должна быть видна.
+  const { actionError } = useDriverLive();
+  const bannerError = [error, actionError].filter(Boolean).join(" · ") || null;
 
   const load = useCallback(async () => {
     setError(null);
@@ -108,7 +114,9 @@ export default function DriverHistoryPage() {
       </div>
 
       <div className="relative z-10 flex flex-1 flex-col gap-3 px-4 pb-4 pt-5">
-        {error ? <ErrorBanner message={error} onRetry={load} /> : null}
+        {bannerError ? (
+          <ErrorBanner message={bannerError} onRetry={error ? load : undefined} />
+        ) : null}
 
         {/* Карточка дохода */}
         <GlassCard className="relative overflow-hidden p-5">

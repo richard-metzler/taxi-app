@@ -43,6 +43,12 @@ export function useDriverDashboard() {
       }
       setError(null);
     } catch (err) {
+      // Связь пропала: устаревшие заказы убираем (по нажатию дали бы 409),
+      // а состояние водителя не трогаем — оно висит до восстановления опроса.
+      if (availableJson.current !== "[]") {
+        availableJson.current = "[]";
+        setAvailable([]);
+      }
       setError(err instanceof ApiError ? err.message : "Нет связи с сервером");
     }
   }, []);

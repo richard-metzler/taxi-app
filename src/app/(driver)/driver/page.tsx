@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api, ApiError } from "@/shared/api";
 import { clearStoredRole } from "@/shared/role";
 import { useRequireAuth } from "@/shared/session";
-import { driverStatusText, type AvailableOrderView } from "@/shared/driver-types";
+import { driverStatusText } from "@/shared/driver-types";
 import { formatMoney } from "@/shared/types";
 import type { DriverAction } from "@/core/driver-flow";
 import type { LatLng } from "@/core/geo";
@@ -18,8 +18,6 @@ import { useGeolocation } from "@/features/home/useGeolocation";
 import { useDriverLive } from "@/features/driver/DriverLive";
 import { ActiveOrderPanel, OfflinePanel, OnlinePanel } from "@/features/driver/DriverPanels";
 import { DriverSetup } from "@/features/driver/DriverSetup";
-import { IncomingOrderModal } from "@/features/driver/IncomingOrderModal";
-import { ConfirmModal } from "@/core/widgets/ConfirmModal";
 import { Icon } from "@/core/widgets/icons";
 
 const RideMap = dynamic(() => import("@/features/map/RideMap"), { ssr: false });
@@ -35,25 +33,31 @@ export default function DriverHomePage() {
     clearStoredRole();
     router.push("/?switch=true");
   };
-  // Опрос и позиция приходят из layout (DriverLiveProvider): работают и на соседних
-  // экранах водителя, здесь только потребляем состояние.
-  const { state, available, error, reload, tracking } = useDriverLive();
+  // Опрос, позиция и логика входящего оффера живут в layout (DriverLiveProvider):
+  // работают и на соседних экранах водителя, здесь только потребляем состояние.
+  const {
+    state,
+    available,
+    error,
+    reload,
+    tracking,
+    filteredAvailable,
+    acceptingId,
+    accept,
+    openDecline,
+    actionError: offerError,
+  } = useDriverLive();
   const { position: geoPosition, locate } = useGeolocation();
   const isOnline = state?.driver.isOnline ?? false;
   // Позиция для карты: на линии её ведёт watchPosition, без линии — разовая геолокация.
   const userPosition = tracking.position ?? geoPosition;
 
   const [busy, setBusy] = useState(false);
-  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<{ point: LatLng; nonce: number } | null>(null);
-  const [incomingOrder, setIncomingOrder] = useState<AvailableOrderView | null>(null);
-  const [declineModalOpen, setDeclineModalOpen] = useState(false);
-  const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
-  const [declinedIds, setDeclinedIds] = useState<Set<string>>(() => new Set());
 
   const currentOrder = state?.currentOrder ?? null;
   const previousOrderId = useRef<string | null>(null);
@@ -62,7 +66,6 @@ export default function DriverHomePage() {
   const sheetStartY = useRef<number | null>(null);
 
   const selected = available.find((order) => order.id === selectedId) ?? null;
-  const filteredAvailable = available.filter((o) => !declinedIds.has(o.id));
 
   // Новый заказ раскрывает панель; исчезновение заказа объясняется пользователю.
   useEffect(() => {
@@ -136,22 +139,6 @@ export default function DriverHomePage() {
     }
   };
 
-  const accept = async (orderId: string) => {
-    setAcceptingId(orderId);
-    setActionError(null);
-    setNotice(null);
-    try {
-      await api.driver.accept(orderId);
-      setSelectedId(null);
-      setIncomingOrder(null);
-    } catch (cause) {
-      fail(cause, "Не удалось принять заказ");
-    } finally {
-      setAcceptingId(null);
-      await reload();
-    }
-  };
-
   const act = async (action: DriverAction) => {
     if (!currentOrder) return;
     setBusy(true);
@@ -167,38 +154,11 @@ export default function DriverHomePage() {
     }
   };
 
-  // Логика входящего заказа
+  // Принятый заказ закрывает выбор из списка (микрозадачей — как выше).
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      if (filteredAvailable.length > 0 && !currentOrder && !incomingOrder) {
-        const nextOrder = filteredAvailable[0];
-        setIncomingOrder(nextOrder);
-      }
-      if (incomingOrder && !filteredAvailable.find((o) => o.id === incomingOrder.id)) {
-        setIncomingOrder(null);
-      }
-    });
-  }, [filteredAvailable, currentOrder, incomingOrder]);
-
-  // Таймер оффера истёк: закрываем модалку и фиксируем отказ на сервере,
-  // чтобы заказ сразу ушёл другим водителям, а не висел до таймаута поиска.
-  const expireOffer = (orderId: string) => {
-    setIncomingOrder((current) => (current?.id === orderId ? null : current));
-    setDeclinedIds((current) => new Set(current).add(orderId));
-    void api.driver
-      .declineOffer(orderId)
-      .catch((cause: unknown) => {
-        // Отказ не дошёл: на сервере заказ остаётся в поиске — возвращаем его
-        // в список (модалка покажется заново), иначе он «завис» до перезагрузки.
-        setDeclinedIds((current) => {
-          const next = new Set(current);
-          next.delete(orderId);
-          return next;
-        });
-        fail(cause, "Не удалось отклонить заказ — он вернётся в список");
-      })
-      .finally(() => void reload());
-  };
+    if (!currentOrder) return;
+    void Promise.resolve().then(() => setSelectedId(null));
+  }, [currentOrder]);
 
   // Свайп шапки сворачивает/разворачивает панель, как в эталоне.
   const onSheetPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -341,57 +301,6 @@ export default function DriverHomePage() {
         ) : null}
       </div>
 
-      {/* Входящий заказ (модалка) */}
-      {incomingOrder && (
-        <IncomingOrderModal
-          order={incomingOrder}
-          isAccepting={acceptingId === incomingOrder.id}
-          onAccept={() => {
-            void accept(incomingOrder.id);
-            setIncomingOrder(null);
-          }}
-          onDecline={() => {
-            setDeclineTargetId(incomingOrder.id);
-            setIncomingOrder(null);
-            setDeclineModalOpen(true);
-          }}
-          onExpire={() => expireOffer(incomingOrder.id)}
-        />
-      )}
-
-      {/* Модалка подтверждения отказа */}
-      <ConfirmModal
-        isOpen={declineModalOpen}
-        title="Отменить заказ?"
-        message="Вы уверены, что хотите отказаться от этого заказа?"
-        confirmText="Да, отказаться"
-        cancelText="Нет"
-        isDestructive={true}
-        onConfirm={async () => {
-          if (declineTargetId) {
-            try {
-              // Текущий заказ (уже принятый) — стандартный API отказа.
-              // Оффер ещё не принят — отдельный API, который записывает отказ в БД
-              // и убирает заказ из списка даже после перезагрузки.
-              if (declineTargetId === currentOrder?.id) {
-                await api.driver.action(declineTargetId, "decline");
-              } else {
-                await api.driver.declineOffer(declineTargetId);
-              }
-              setDeclinedIds((current) => new Set(current).add(declineTargetId));
-              setIncomingOrder(null);
-              await reload();
-            } catch (e) {
-              // Ошибка не должна теряться: заказ останется в списке, водитель увидит причину.
-              fail(e, "Не удалось отклонить заказ");
-            }
-          }
-          setDeclineModalOpen(false);
-          setDeclineTargetId(null);
-        }}
-        onCancel={() => setDeclineModalOpen(false)}
-      />
-
       {/* Нижняя белая панель водителя. Содержимое остаётся в DOM при сворачивании. */}
       <div ref={panelRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] mt-auto flex flex-col">
         <GlassCard className={`pointer-events-auto mx-0 mb-0 flex flex-col overflow-hidden !rounded-t-[24px] !rounded-b-none border-x-0 border-b-0 shadow-[0_-6px_24px_rgba(20,21,23,0.10)] ${collapsed ? "pb-[env(safe-area-inset-bottom)]" : "max-h-[64dvh]"}`}>
@@ -459,7 +368,7 @@ export default function DriverHomePage() {
               </div>
             ) : null}
             {isOnline && tracking.error ? <ErrorBanner message={tracking.error} /> : null}
-            <ErrorBanner message={actionError} />
+            <ErrorBanner message={[actionError, offerError].filter(Boolean).join(" · ") || null} />
 
             {currentOrder ? (
               <ActiveOrderPanel
@@ -468,10 +377,7 @@ export default function DriverHomePage() {
                 navigator={user.navigator}
                 busy={busy}
                 onAction={() => currentOrder.nextAction && void act(currentOrder.nextAction.action)}
-                onDecline={() => {
-                  setDeclineTargetId(currentOrder.id);
-                  setDeclineModalOpen(true);
-                }}
+                onDecline={() => openDecline(currentOrder.id)}
               />
             ) : isOnline ? (
               <OnlinePanel

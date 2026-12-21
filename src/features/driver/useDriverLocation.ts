@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import type { LatLng } from "@/core/geo";
 
@@ -21,9 +21,15 @@ export function useDriverLocation(enabled: boolean) {
   useEffect(() => {
     if (!enabled) {
       // Выключили передачу — забываем прошлую сессию: keepAlive не должен
-      // отправлять старую точку после повторного выхода на линию.
+      // отправлять старую точку после повторного выхода на линию, а экран
+      // (tracking.position ?? геолокация) не должен показывать точку с линии.
+      // Сброс — микрозадачей: правило запрещает setState синхронно в эффекте.
       lastRef.current = null;
       sentAtRef.current = 0;
+      void Promise.resolve().then(() => {
+        setPosition(null);
+        setError(null);
+      });
       return;
     }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -75,5 +81,6 @@ export function useDriverLocation(enabled: boolean) {
     };
   }, [enabled]);
 
-  return { position, error };
+  // Стабильная ссылка: потребители включают её в зависимости.
+  return useMemo(() => ({ position, error }), [position, error]);
 }
