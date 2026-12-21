@@ -290,8 +290,8 @@ export default function DriverHomePage() {
       <div className="relative z-10">
         <TuberHeader onBack={switchRole} onProfile={() => router.push("/driver/settings")} />
 
-        {/* Индикатор статуса и плашка заработка */}
-        <div className="mt-5 flex items-start justify-between gap-3 px-5">
+        {/* Индикатор статуса и кнопка «Я здесь»: на одной линии со статусом */}
+        <div className="mt-5 flex items-center justify-between gap-3 px-5">
           <GlassCard className="!rounded-full px-4 py-2.5">
             <div className="flex items-center gap-2.5">
               <span
@@ -307,21 +307,23 @@ export default function DriverHomePage() {
               </div>
             </div>
           </GlassCard>
-        </div>
 
-        {userPosition ? (
-          <div className="absolute right-5 top-[10rem] z-20">
-            <RoundAction
-              glyph={<Icon name="target" className="h-6 w-6" />}
-              label="Я здесь"
-              onClick={async () => {
-                // На линии позиция уже свежая из watchPosition; без линии запрашиваем заново.
-                const point = tracking.position ?? (await locate());
-                if (point) setFlyTo({ point, nonce: Date.now() });
-              }}
-            />
-          </div>
-        ) : null}
+          {userPosition ? (
+            /* Круг 48 px в контейнере 76 px (отступ 14 px): -18 px при px-5 строки
+               выводит круг на правый край кнопки профиля из шапки (px-4, 44 px). */
+            <div className="-mr-[18px] shrink-0">
+              <RoundAction
+                glyph={<Icon name="target" className="h-6 w-6" />}
+                label="Я здесь"
+                onClick={async () => {
+                  // На линии позиция уже свежая из watchPosition; без линии запрашиваем заново.
+                  const point = tracking.position ?? (await locate());
+                  if (point) setFlyTo({ point, nonce: Date.now() });
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
 
         {error ? (
           <div className="mx-4 mt-4">
