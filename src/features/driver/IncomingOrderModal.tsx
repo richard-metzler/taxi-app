@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatMoney, formatDistance, formatDuration } from "@/shared/types";
 import { Button } from "@/core/widgets/ui";
 import { GlassCard, TaxiArt } from "@/core/widgets/TuberUI";
@@ -16,22 +16,40 @@ export function IncomingOrderModal({
   order,
   onAccept,
   onDecline,
+  onExpire,
   isAccepting,
 }: {
   order: AvailableOrderView;
   onAccept: () => void;
   onDecline: () => void;
+  /** Таймер истёк: оффер нужно закрыть и отдать заказ другим водителям. */
+  onExpire: () => void;
   isAccepting: boolean;
 }) {
   const [secondsLeft, setSecondsLeft] = useState(OFFER_SECONDS);
+  const onExpireRef = useRef(onExpire);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
 
   useEffect(() => {
     let current = OFFER_SECONDS;
+    let expired = false;
     // setState вызывается в микрозадаче, а не синхронно в эффекте.
     void Promise.resolve().then(() => setSecondsLeft(current));
     const timer = setInterval(() => {
       current -= 1;
       setSecondsLeft(Math.max(0, current));
+      if (current <= 0) {
+        clearInterval(timer);
+        if (!expired) {
+          expired = true;
+          // По истечении таймера оффер закрывается: заказ уходит другим водителям,
+          // а пассажир не ждёт SEARCH_TIMEOUT_MS с висящей модалкой.
+          void Promise.resolve().then(() => onExpireRef.current());
+        }
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, [order.id]);

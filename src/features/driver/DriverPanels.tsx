@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { formatPhone } from "@/core/phone";
+import { formatPhone, isMaxPhone } from "@/core/phone";
 import { buildNavigatorUrl } from "@/core/navigator-links";
 import { DRIVER_ARRIVAL_MAX_DISTANCE_METERS } from "@/core/waiting";
 import { Button } from "@/core/widgets/ui";
@@ -19,33 +19,37 @@ const CTA = "!min-h-12 !rounded-2xl !text-base !font-extrabold !text-[#21201F] [
 const SECONDARY =
   "flex min-h-12 w-full items-center justify-center rounded-2xl border border-black/[0.06] bg-[#F2F3F5] text-sm font-semibold text-ink transition active:scale-[0.99] disabled:opacity-50";
 
-/** Тонкое кольцо прогресса с числом внутри. */
+/** Тонкое кольцо прогресса с числом внутри. Без progress дуга не рисуется —
+ *  нет честных данных о доле прохождения, не подменяем их выдуманным процентом. */
 export function TuberRing({
   value,
   unit = "мин",
-  progress = 0.72,
+  progress,
 }: {
   value: string | number;
   unit?: string;
+  /** Доля прогресса 0..1; если не передана — только нейтральное кольцо. */
   progress?: number;
 }) {
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(1, progress));
+  const clamped = progress === undefined ? null : Math.max(0, Math.min(1, progress));
   return (
     <div className="relative h-24 w-24 shrink-0">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
         <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(33,32,31,0.10)" strokeWidth="3.5" />
-        <circle
-          cx="50"
-          cy="50"
-          r={radius}
-          fill="none"
-          stroke="#F2C200"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeDasharray={`${circumference * clamped} ${circumference}`}
-        />
+        {clamped !== null && clamped > 0 ? (
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="#F2C200"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={`${circumference * clamped} ${circumference}`}
+          />
+        ) : null}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-2xl font-black leading-none text-ink">{String(value).padStart(2, "0")}</span>
@@ -241,7 +245,9 @@ export function ActiveOrderPanel({
 }) {
   const target = order.status === "in_progress" ? order.destination : order.pickup;
   const navigatorUrl = buildNavigatorUrl(navigator, target);
-  const minutes = Math.max(1, Math.round(order.durationSeconds / 60));
+  const isRide = order.status === "in_progress";
+  const pickupDistance = order.distanceToPickupMeters;
+  const passengerIsMax = isMaxPhone(order.passenger.phone);
   const arrivalBlocked = order.nextAction?.action === "arrived" && !order.canArrive;
   const exitingTime = order.passengerExitingAt
     ? new Date(order.passengerExitingAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
@@ -267,15 +273,35 @@ export function ActiveOrderPanel({
 
       <GlassCard className="flex items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
-          <TuberRing value={minutes} unit="мин" progress={0.72} />
+          {/* Кольцо без выдуманного процента: на подаче — расстояние до пассажира, в поездке — минуты. */}
+          <TuberRing
+            value={
+              isRide
+                ? Math.max(1, Math.round(order.durationSeconds / 60))
+                : pickupDistance !== null
+                  ? Math.round(pickupDistance)
+                  : "—"
+            }
+            unit={isRide ? "мин" : "м"}
+          />
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">В пути</div>
-            <div className="text-base font-extrabold text-ink">{formatDuration(order.durationSeconds)}</div>
-            <div className="text-xs text-muted">{formatDistance(order.distanceMeters)}</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">{isRide ? "В пути" : "До подачи"}</div>
+            <div className="text-base font-extrabold text-ink">
+              {isRide
+                ? formatDuration(order.durationSeconds)
+                : pickupDistance !== null
+                  ? formatDistance(pickupDistance)
+                  : "Определяем местоположение…"}
+            </div>
+            <div className="text-xs text-muted">
+              {isRide ? formatDistance(order.distanceMeters) : `Поездка ${formatDuration(order.durationSeconds)}`}
+            </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <RoundItem glyph={<Icon name="phone" className="h-6 w-6" strokeWidth={2} />} label="Позвонить" href={`tel:${order.passenger.phone}`} />
+          {passengerIsMax ? null : (
+            <RoundItem glyph={<Icon name="phone" className="h-6 w-6" strokeWidth={2} />} label="Позвонить" href={`tel:${order.passenger.phone}`} />
+          )}
           {order.canDecline ? <RoundItem glyph={<Icon name="close" className="h-6 w-6" strokeWidth={2.5} />} label="Отмена" onClick={onDecline} /> : null}
         </div>
       </GlassCard>
@@ -350,9 +376,19 @@ export function ActiveOrderPanel({
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Пассажир</div>
           <div className="truncate font-extrabold text-ink">{order.passenger.name}</div>
         </div>
-        <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3.5 py-2.5 text-sm font-semibold text-[#21201F] ">
-          {formatPhone(order.passenger.phone)}
-        </a>
+        {passengerIsMax ? (
+          /* Пассажир в MAX: телефон max_<id> не набирается — звонок не показываем. */
+          <span
+            className="rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3.5 py-2.5 text-sm font-semibold text-[#6B6B6B]"
+            title="Пассажир в MAX — звонок недоступен"
+          >
+            MAX
+          </span>
+        ) : (
+          <a href={`tel:${order.passenger.phone}`} className="rounded-full border border-black/[0.06] bg-[#F2F3F5] px-3.5 py-2.5 text-sm font-semibold text-[#21201F] ">
+            {formatPhone(order.passenger.phone)}
+          </a>
+        )}
       </GlassCard>
 
       <GlassCard className="flex flex-col gap-3 p-4">

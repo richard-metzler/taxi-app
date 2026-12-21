@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/shared/api";
 import { useRequireAuth, useSession } from "@/shared/session";
 import { clearStoredRole } from "@/shared/role";
@@ -49,7 +49,20 @@ export default function DriverSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Отдельный флаг ошибки загрузки профиля: без него блок авто навсегда показывал «Загрузка…».
+  const [profileError, setProfileError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const loadProfile = useCallback(async () => {
+    setProfileError(false);
+    try {
+      const state = await api.driver.state();
+      setProfile(state.driver);
+    } catch (cause) {
+      setProfileError(true);
+      setError(cause instanceof ApiError ? cause.message : "Не удалось загрузить профиль");
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -58,15 +71,8 @@ export default function DriverSettingsPage() {
 
   useEffect(() => {
     if (!user) return;
-    void Promise.resolve().then(async () => {
-      try {
-        const state = await api.driver.state();
-        setProfile(state.driver);
-      } catch (cause) {
-        setError(cause instanceof ApiError ? cause.message : "Не удалось загрузить профиль");
-      }
-    });
-  }, [user]);
+    void Promise.resolve().then(loadProfile);
+  }, [user, loadProfile]);
 
   if (!user) {
     return <SplashScreen />;
@@ -170,6 +176,14 @@ export default function DriverSettingsPage() {
                 </span>
               </span>
             </div>
+          ) : profileError ? (
+            <button
+              type="button"
+              onClick={() => void loadProfile()}
+              className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-black/[0.06] bg-[#F2F3F5] px-4 py-3 text-sm font-semibold text-[#21201F] transition active:scale-[0.99]"
+            >
+              Не удалось загрузить автомобиль · Повторить
+            </button>
           ) : (
             <div className="py-3 text-sm text-muted">Загрузка…</div>
           )}

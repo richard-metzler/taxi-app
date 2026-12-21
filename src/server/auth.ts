@@ -14,6 +14,7 @@ import { consumeLoginAttempt, consumeRegistrationAttempt, resetAuthAttempts } fr
 import { newId } from "./ids";
 import { isUniqueViolation } from "./db-errors";
 import { ensureSchemaCompat } from "./schema-compat";
+import { scheduleExpiredCleanup } from "./cleanup";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 дней вместо 30
 
@@ -37,8 +38,12 @@ function validatedName(rawName: unknown): string {
   return name;
 }
 
-function requestedRole(value: unknown): AccountRole {
-  return value === "driver" ? "driver" : "passenger";
+/**
+ * Роль из запроса. Неизвестные значения (опечатки, «admin») отклоняются (null),
+ * а не превращаются в пассажира: иначе водитель с опечаткой в role был бы понижен.
+ */
+function requestedRole(value: unknown): AccountRole | null {
+  return value === "driver" || value === "passenger" ? value : null;
 }
 
 function phoneTakenError(existingRole: User["role"] | null, wanted: AccountRole): AppError {
@@ -111,7 +116,7 @@ export async function registerWithPassword(input: {
   password: unknown;
   role?: unknown;
 }): Promise<SignInResult> {
-  const role = requestedRole(input.role);
+  const role = requestedRole(input.role) ?? "passenger";
   const phone = validatedPhone(input.phone);
   const name = validatedName(input.name);
   if (typeof input.password !== "string") throw Errors.validation("Введите пароль");
@@ -211,7 +216,8 @@ export async function signInWithPassword(input: { phone: unknown; password: unkn
   if (user.role !== "passenger" && user.role !== "driver") throw Errors.forbidden();
   if (input.role !== undefined) {
     const targetRole = requestedRole(input.role);
-    if (targetRole !== user.role) {
+    // Неизвестная роль игнорируется: опечатка не должна менять роль и снимать водителя с линии.
+    if (targetRole && targetRole !== user.role) {
       await setUserRole(user.id, targetRole);
       user.role = targetRole;
     }
@@ -249,7 +255,9 @@ export async function signInWithMax(maxUserId: string, role?: AccountRole, name?
       await setUserRole(user.id, role);
       user.role = role;
     } else if (!role && existing.role === "driver") {
-      await setUserRole(user.id, "driver");
+      // Тихий вход: полную транзакцию смены роли выполняем только если профиля водителя ещё нет.
+      const [driverRow] = await db.select({ id: drivers.id }).from(drivers).where(eq(drivers.userId, user.id)).limit(1);
+      if (!driverRow) await setUserRole(user.id, "driver");
     }
   } else {
     const initialRole = role ?? "passenger";
@@ -293,6 +301,8 @@ export async function resolveSession(): Promise<{ user: User; source: TokenSourc
   const candidates = await readTokenCandidates();
   if (candidates.length === 0) return null;
   await ensureSchemaCompat();
+  // Фоновая очистка истёкших сессий и старых попыток входа (не чаще раза в 6 часов).
+  scheduleExpiredCleanup();
   const hashes = candidates.map((candidate) => sha256(candidate.token));
   const sessionRows = await db.select().from(sessions).where(inArray(sessions.tokenHash, hashes));
   const now = new Date();

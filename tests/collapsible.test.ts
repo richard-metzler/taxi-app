@@ -37,6 +37,27 @@ test("свёрнутая сводка главного экрана отража
   assert.match(estimated.title.replace(/\u00a0/g, " "), /185 ₽/);
   assert.match(estimated.subtitle, /4,2 км/);
   assert.equal(estimated.badge?.replace(/\u00a0/g, " "), "185 ₽");
+
+  // Сводка показывает цену выбранного пользователем тарифа, а не первого в списке.
+  const selected = buildHomeCollapsedSummary({
+    pickup: { address: "Площадь Ленина", latitude: 56.4886, longitude: 84.9521 },
+    destination: { address: "Вокзал", latitude: 56.461, longitude: 84.968 },
+    estimate: {
+      estimateId: "est-1",
+      distanceMeters: 4200,
+      durationSeconds: 420,
+      routeGeometry: [],
+      expiresAt: new Date().toISOString(),
+      routeSource: "osrm",
+      zone: { id: "tomsk", name: "Томск", suburban: false },
+      tariffs: [
+        { id: "econom", version: 1, name: "Эконом", description: "", icon: "🚗", price: 18500, pickupEtaSeconds: 240 },
+        { id: "business", version: 1, name: "Бизнес", description: "", icon: "🚙", price: 32000, pickupEtaSeconds: 300 },
+      ],
+    },
+    selectedTariffId: "business",
+  });
+  assert.equal(selected.badge?.replace(/\u00a0/g, " "), "320 ₽");
 });
 
 test("свёрнутая сводка заказа показывает статус, автомобиль, время подачи и цену", () => {

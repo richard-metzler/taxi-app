@@ -267,7 +267,7 @@ export default function HomePage() {
   }
 
   const selectedTariff = estimate?.tariffs.find((t) => t.id === selectedTariffId);
-  const collapsedSummary = buildHomeCollapsedSummary({ pickup, destination, estimate });
+  const collapsedSummary = buildHomeCollapsedSummary({ pickup, destination, estimate, selectedTariffId });
   const panelTitle = estimate ? "Выберите тариф" : "Куда поедем?";
   const showBack = Boolean(activeInput || estimate);
   const handleHeaderBack = () => {

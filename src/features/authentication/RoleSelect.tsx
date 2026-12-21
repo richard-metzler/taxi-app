@@ -63,18 +63,12 @@ const OPTIONS: { role: AppRole; icon: "user" | "taxi"; title: string; text: stri
   { role: "driver", icon: "taxi", title: "Я водитель", text: "Принимать заказы и возить пассажиров" },
 ];
 
-export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserProfile) => void }) {
-  const router = useRouter();
-  const { user } = useSession();
-  const [loading, setLoading] = useState<AppRole | null>(null);
-  const [nameHint, setNameHint] = useState("");
-  const [error, setError] = useState<string | null>(null);
+/** Промис загрузки MAX SDK общий на модуль: параллельные вызовы не добавляют второй <script>. */
+let webAppScriptPromise: Promise<void> | null = null;
 
-  const ensureWebApp = async (): Promise<MaxWebApp | undefined> => {
-    let webApp = getWebApp();
-    if (webApp || typeof window === "undefined") return webApp;
-
-    await new Promise<void>((resolve, reject) => {
+function loadWebAppScript(): Promise<void> {
+  if (!webAppScriptPromise) {
+    webAppScriptPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
       const timer = setTimeout(() => {
         script.remove();
@@ -94,6 +88,26 @@ export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserP
       };
       document.body.appendChild(script);
     });
+    // Ошибка сбрасывает кэш, чтобы повторная попытка могла загрузить SDK заново.
+    webAppScriptPromise.catch(() => {
+      webAppScriptPromise = null;
+    });
+  }
+  return webAppScriptPromise;
+}
+
+export function RoleSelect({ onChoose }: { onChoose: (role: AppRole, user: UserProfile) => void }) {
+  const router = useRouter();
+  const { user } = useSession();
+  const [loading, setLoading] = useState<AppRole | null>(null);
+  const [nameHint, setNameHint] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const ensureWebApp = async (): Promise<MaxWebApp | undefined> => {
+    let webApp = getWebApp();
+    if (webApp || typeof window === "undefined") return webApp;
+
+    await loadWebAppScript();
     webApp = getWebApp();
     const unsafeUser = webApp?.initDataUnsafe?.user;
     if (unsafeUser?.first_name) setNameHint(String(unsafeUser.first_name));

@@ -9,7 +9,7 @@ const globalForDb = globalThis as typeof globalThis & {
   __ryadomDb?: DB;
 };
 
-/** Признак那 DATABASE_URL задана — используется для диагностики без подключения к БД. */
+/** Признак того, что DATABASE_URL задана — используется для диагностики без подключения к БД. */
 export function isDbConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }

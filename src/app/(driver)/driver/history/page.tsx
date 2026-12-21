@@ -30,7 +30,12 @@ function tripWord(count: number): string {
   return "поездок";
 }
 
-/** Реальная фильтрация по createdAt. */
+/** Дата поездки: для завершённых — момент завершения, для отменённых — создание. */
+function tripDate(trip: DriverTripView): string {
+  return trip.completedAt ?? trip.createdAt;
+}
+
+/** Фильтрация по периоду ведётся по дате завершения поездки, а не по дате создания заказа. */
 function inPeriod(iso: string, period: Period): boolean {
   if (period === "all") return true;
   const date = new Date(iso);
@@ -70,7 +75,7 @@ export default function DriverHistoryPage() {
     return <SplashScreen />;
   }
 
-  const filtered = (items ?? []).filter((trip) => inPeriod(trip.createdAt, period));
+  const filtered = (items ?? []).filter((trip) => inPeriod(tripDate(trip), period));
   const income = completedIncome(filtered);
 
   return (
@@ -129,7 +134,7 @@ export default function DriverHistoryPage() {
         {filtered.map((trip) => (
           <GlassCard key={trip.id} className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted">{formatDate(trip.createdAt)}</span>
+              <span className="text-xs text-muted">{formatDate(tripDate(trip))}</span>
               <StatusPill
                 text={driverStatusText(trip.status)}
                 tone={trip.status === "completed" ? "success" : trip.status === "cancelled" ? "danger" : "accent"}

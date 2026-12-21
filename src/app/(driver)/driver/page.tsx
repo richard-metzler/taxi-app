@@ -180,6 +180,17 @@ export default function DriverHomePage() {
     });
   }, [filteredAvailable, currentOrder, incomingOrder]);
 
+  // Таймер оффера истёк: закрываем модалку и фиксируем отказ на сервере,
+  // чтобы заказ сразу ушёл другим водителям, а не висел до таймаута поиска.
+  const expireOffer = (orderId: string) => {
+    setIncomingOrder((current) => (current?.id === orderId ? null : current));
+    setDeclinedIds((current) => new Set(current).add(orderId));
+    void api.driver
+      .declineOffer(orderId)
+      .catch(() => undefined)
+      .finally(() => void reload());
+  };
+
   // Свайп шапки сворачивает/разворачивает панель, как в эталоне.
   const onSheetPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button, a, input, select, textarea")) return;
@@ -333,6 +344,7 @@ export default function DriverHomePage() {
             setIncomingOrder(null);
             setDeclineModalOpen(true);
           }}
+          onExpire={() => expireOffer(incomingOrder.id)}
         />
       )}
 

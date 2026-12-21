@@ -68,6 +68,8 @@ export type DriverTripView = {
   id: string;
   status: OrderStatus;
   createdAt: string;
+  /** Момент завершения поездки; для отменённых — null. */
+  completedAt: string | null;
   pickupAddress: string;
   destinationAddress: string;
   price: number;

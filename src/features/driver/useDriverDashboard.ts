@@ -17,8 +17,12 @@ export function useDriverDashboard() {
   const [error, setError] = useState<string | null>(null);
   const stateJson = useRef("");
   const availableJson = useRef("[]");
+  // Защита от наложения запросов: online/focus могут сработать во время poll.
+  const inFlight = useRef(false);
 
   const fetchOnce = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     try {
       const next = await api.driver.state();
       const json = JSON.stringify(next);
@@ -40,6 +44,8 @@ export function useDriverDashboard() {
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Нет связи с сервером");
+    } finally {
+      inFlight.current = false;
     }
   }, []);
 

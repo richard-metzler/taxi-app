@@ -20,3 +20,8 @@ export function formatPhone(phone: string): string {
   if (!m) return phone;
   return `+7 (${m[1]}) ${m[2]}-${m[3]}-${m[4]}`;
 }
+
+/** Пользователь MAX: телефон вида max_<id>, звонок по нему невозможен. */
+export function isMaxPhone(phone: string): boolean {
+  return phone.startsWith("max_");
+}

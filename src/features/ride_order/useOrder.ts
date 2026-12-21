@@ -53,7 +53,7 @@ export function useOrder(orderId: string) {
       timer = setTimeout(loop, interval);
     };
     void loop();
-    // Онлайн/фокус只是 ускоряют следующий опрос, не создавая параллельный запрос.
+    // Онлайн/фокус лишь ускоряют следующий опрос, не создавая параллельный запрос.
     const onWake = () => {
       if (stopped || inFlight) return;
       if (timer) clearTimeout(timer);

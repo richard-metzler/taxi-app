@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { AppError, handleApiError } from "@/core/errors";
 import { db } from "@/db";
@@ -130,8 +130,12 @@ export async function POST(req: Request) {
     if (!checked.ok) throw new AppError("validation", checked.error, 422);
     const vehicleData = checked.value;
 
-    // Тариф берём по классу из анкеты; если его нет — первый активный тариф.
-    const [matchedTariff] = await db.select().from(tariffs).where(eq(tariffs.id, vehicleData.tariffId)).limit(1);
+    // Тариф берём по классу из анкеты; если его нет или он отключён — первый активный тариф.
+    const [matchedTariff] = await db
+      .select()
+      .from(tariffs)
+      .where(and(eq(tariffs.id, vehicleData.tariffId), eq(tariffs.isActive, true)))
+      .limit(1);
     let tariffId = matchedTariff?.id;
     if (!tariffId) {
       const [firstActive] = await db
@@ -169,6 +173,15 @@ export async function POST(req: Request) {
           })
           .returning();
       } else {
+        // Активный заказ нельзя прерывать повторной подачей анкеты: водителя нельзя
+        // снимать с линии и отправлять на модерацию посреди поездки.
+        if (driver.isBusy) {
+          throw new AppError(
+            "driver_busy",
+            "Нельзя обновить анкету во время активного заказа — завершите поездку и повторите.",
+            409,
+          );
+        }
         // Повторная подача анкеты снова уходит на модерацию.
         await tx.update(drivers).set({ name, isApproved: false, isOnline: false }).where(eq(drivers.id, driver.id));
       }

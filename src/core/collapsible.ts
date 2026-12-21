@@ -24,9 +24,11 @@ export function buildHomeCollapsedSummary(input: {
   pickup: Place | null;
   destination: Place | null;
   estimate: EstimateView | null;
+  /** Выбранный пользователем тариф: сводка показывает его цену, а не первый в списке. */
+  selectedTariffId?: string | null;
 }): { title: string; subtitle: string; badge: string | null } {
-  const { pickup, destination, estimate } = input;
-  const selected = estimate?.tariffs[0] ?? null;
+  const { pickup, destination, estimate, selectedTariffId } = input;
+  const selected = estimate ? (estimate.tariffs.find((t) => t.id === selectedTariffId) ?? estimate.tariffs[0] ?? null) : null;
   if (estimate && selected) {
     return {
       title: `Маршрут готов · ${formatMoney(selected.price)}`,

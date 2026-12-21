@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNull, notInArray } from "drizzle-orm";
+import { and, eq, isNull, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import { driverLocations, drivers, orderEvents, orders, vehicles, users, type Order, type OrderSimulation } from "@/db/schema";
 import { bearingDegrees, lerpLatLng, offsetLatLng, pointAlongPolyline, type LatLng } from "@/core/geo";
@@ -18,8 +18,12 @@ import { sendMaxNotification } from "@/shared/max-notify";
 /** Пауза перед демо-назначением: за это время живой водитель успевает принять заказ. */
 const SEARCH_DELAY_MS = 3_000; // 3 секунды
 export const SEARCH_TIMEOUT_MS = 600_000; // 10 минут
-/** Позиция реального водителя считается актуальной, если обновлялась не позднее этого срока. */
-export const LIVE_LOCATION_MAX_AGE_MS = 300_000; // 5 минут (было 90 секунд)
+/**
+ * Живому водителю заказ ждёт столько, сколько он может принять сам, прежде чем
+ * диспетчер допустит демо-назначение. Раньше заказ «крадывал» симулированный
+ * водитель, как только у живого устаревала позиция (фоновая вкладка, свёрнутое окно).
+ */
+const LIVE_WAIT_MS = 60_000; // 1 минута
 const ASSIGNED_TO_ARRIVING_MS = 4_000;
 const WAITING_MS = FREE_WAIT_MS;
 
@@ -54,9 +58,10 @@ export { addEvent as addOrderEvent };
 /**
  * Есть ли реальные водители на линии, свободные и подходящие по классу.
  * Пока они есть, имитация не вмешивается: заказ ждёт принятия живым водителем.
+ * Свежесть позиции не требуется — важно лишь, что у водителя есть позиция,
+ * по которой он видит заказ в списке (listAvailableOrders).
  */
 async function hasLiveDrivers(tariffId: string): Promise<boolean> {
-  const freshAfter = new Date(Date.now() - LIVE_LOCATION_MAX_AGE_MS);
   const rows = await db
     .select({ id: drivers.id })
     .from(drivers)
@@ -69,7 +74,6 @@ async function hasLiveDrivers(tariffId: string): Promise<boolean> {
         eq(drivers.isOnline, true),
         eq(drivers.isBusy, false),
         eq(vehicles.tariffId, tariffId),
-        gt(driverLocations.updatedAt, freshAfter),
       ),
     )
     .limit(1);
@@ -97,7 +101,10 @@ async function tryAssignDriver(order: Order, now: Date): Promise<Order> {
   // Срок поиска считается от последнего возврата в поиск (после отказа водителя он обновляется).
   const searchingMs = now.getTime() - new Date(order.updatedAt).getTime();
   if (await hasLiveDrivers(order.tariffId)) {
-    return searchingMs > SEARCH_TIMEOUT_MS ? cancelNoDrivers(order, now) : order;
+    if (searchingMs > SEARCH_TIMEOUT_MS) return cancelNoDrivers(order, now);
+    // Живому водителю даём время принять заказ самому; после LIVE_WAIT_MS, если никто
+    // не принял, заказ уходит в обычный (демо-)путь, чтобы не зависнуть до таймаута.
+    if (searchingMs <= LIVE_WAIT_MS) return order;
   }
 
   const candidates = await db
@@ -168,14 +175,14 @@ async function tryAssignDriver(order: Order, now: Date): Promise<Order> {
   await setDriverLocation(candidate.driver.id, start, bearingDegrees(start, pickup));
   await addEvent(updated, "driver_assigned");
   
-  // Отправляем push пассажиру, если он офлайн
+  // Отправляем push пассажиру, если он офлайн — в фоне, чтобы не задерживать ответ GET заказа.
   const [passenger] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, updated.passengerId));
   if (passenger?.phone && passenger.phone.startsWith("max_")) {
     const maxId = passenger.phone.replace("max_", "");
     const vehicleInfo = `${candidate.vehicle.brand} ${candidate.vehicle.model}, ${candidate.vehicle.color}, ${candidate.vehicle.plate}`;
-      await sendMaxNotification(
-      maxId, 
-      `🚖 Водитель найден!\nИмя: ${candidate.driver.name}\nАвто: ${vehicleInfo}`
+    void sendMaxNotification(
+      maxId,
+      `🚖 Водитель найден!\nИмя: ${candidate.driver.name}\nАвто: ${vehicleInfo}`,
     );
   }
   

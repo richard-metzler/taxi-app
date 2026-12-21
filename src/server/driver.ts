@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import { declinedOrders, driverLocations, drivers, orders, tariffs, users, vehicles, type Driver, type Order } from "@/db/schema";
 import { AppError, Errors } from "@/core/errors";
@@ -176,12 +176,21 @@ export async function listAvailableOrders(driver: Driver): Promise<AvailableOrde
   const location = await loadLocation(driver.id);
   if (!location) return [];
 
-  // Получаем ID заказов, от которых водитель уже отказался
+  // Получаем ID заказов, от которых водитель уже отказался.
+  // Ограничиваем выборку свежими отказами: история растёт бесконечно, а в SQL
+  // участвуют только те записи, которые ещё могут встретиться в поиске.
   const declinedIds = await db
     .select({ orderId: declinedOrders.orderId })
     .from(declinedOrders)
-    .where(eq(declinedOrders.driverId, driver.id));
-  const declinedOrderIds = declinedIds.map(d => d.orderId);
+    .where(eq(declinedOrders.driverId, driver.id))
+    .orderBy(desc(declinedOrders.createdAt))
+    .limit(1000);
+  const declinedOrderIds = declinedIds.map((d) => d.orderId);
+
+  // Грубый отсев в SQL: прямоугольник вокруг водителя радиусом MAX_PICKUP_DISTANCE_KM.
+  // Точная проверка по haversine остаётся ниже — после выборки.
+  const latDelta = (MAX_PICKUP_DISTANCE_KM * 1000) / 111_320;
+  const lngDelta = latDelta / Math.max(0.01, Math.cos((location.latitude * Math.PI) / 180));
 
   const rows = await db
     .select({ order: orders, tariffName: tariffs.name })
@@ -193,11 +202,15 @@ export async function listAvailableOrders(driver: Driver): Promise<AvailableOrde
         isNull(orders.driverId),
         eq(orders.tariffId, vehicle.tariffId),
         gt(orders.updatedAt, new Date(Date.now() - SEARCH_TIMEOUT_MS)),
+        gte(orders.pickupLat, location.latitude - latDelta),
+        lte(orders.pickupLat, location.latitude + latDelta),
+        gte(orders.pickupLng, location.longitude - lngDelta),
+        lte(orders.pickupLng, location.longitude + lngDelta),
         declinedOrderIds.length > 0 ? notInArray(orders.id, declinedOrderIds) : undefined,
       ),
     )
     .orderBy(asc(orders.createdAt))
-    .limit(50);
+    .limit(200);
 
   return rows
     .map((row: { order: Order; tariffName: string | null }) => {
@@ -318,12 +331,12 @@ export async function performDriverAction(driver: Driver, orderId: string, rawAc
     await db.update(drivers).set({ isBusy: false }).where(eq(drivers.id, driver.id));
     await addOrderEvent(returned, "driver_declined");
 
-    // Отправляем уведомление пассажиру об отказе
+    // Отправляем уведомление пассажиру об отказе — в фоне, не блокируем действие водителя.
     try {
       const [passenger] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, returned.passengerId));
       if (passenger?.phone && passenger.phone.startsWith("max_")) {
         const maxId = passenger.phone.replace("max_", "");
-        await sendMaxNotification(maxId, "❌ Водитель отказался от вашего заказа. Ищем другого водителя...");
+        void sendMaxNotification(maxId, "❌ Водитель отказался от вашего заказа. Ищем другого водителя...");
       }
     } catch (e) {
       console.error("[LOG] [Server] Ошибка уведомления об отказе:", e);
@@ -389,7 +402,9 @@ export async function declineOffer(driver: Driver, orderId: string): Promise<voi
   if (!location) throw Errors.validation("Не удалось определить местоположение");
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw Errors.notFound("Заказ");
-  if (order.status !== "searching" || order.driverId) {
+  // Как и в acceptOrder: просроченный оффер (вышедший из окна поиска) не принимаем.
+  const searchExpired = Date.now() - new Date(order.updatedAt).getTime() > SEARCH_TIMEOUT_MS;
+  if (order.status !== "searching" || order.driverId || searchExpired) {
     throw new AppError("order_unavailable", "Заказ уже недоступен", 409);
   }
   if (order.tariffId !== vehicle.tariffId) {
@@ -418,6 +433,8 @@ export async function listDriverTrips(driver: Driver): Promise<DriverTripView[]>
     id: order.id,
     status: order.status,
     createdAt: new Date(order.createdAt).toISOString(),
+    // Дата завершения — для отменённых поездок её нет, берём дату создания.
+    completedAt: order.completedAt ? new Date(order.completedAt).toISOString() : null,
     pickupAddress: order.pickupAddress,
     destinationAddress: order.destinationAddress,
     price: order.finalPrice ?? order.estimatedPrice,

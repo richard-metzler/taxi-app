@@ -19,7 +19,13 @@ export function useDriverLocation(enabled: boolean) {
   const sentAtRef = useRef(0);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      // Выключили передачу — забываем прошлую сессию: keepAlive не должен
+      // отправлять старую точку после повторного выхода на линию.
+      lastRef.current = null;
+      sentAtRef.current = 0;
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       void Promise.resolve().then(() => setError("Геолокация не поддерживается этим устройством"));
       return;

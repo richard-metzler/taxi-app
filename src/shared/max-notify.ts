@@ -24,6 +24,8 @@ export async function sendMaxNotification(userId: string | number, text: string,
       method: "POST",
       headers: { Authorization: token, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      // Уведомление не должно подвешивать запрос, в котором оно отправляется.
+      signal: AbortSignal.timeout(5_000),
     });
 
     const responseText = await response.text();

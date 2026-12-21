@@ -9,7 +9,14 @@ import { useSession } from "@/shared/session";
 import { Icon } from "@/core/widgets/icons";
 
 /** Сжатие изображения до data URL, чтобы не переполнить память сервера и конверт RPC. */
+const MAX_WIDTH = 800;
+/** Ограничение на одну картинку после сжатия (в символах data URL), чтобы две фото влезали в конверт RPC. */
+const MAX_DATA_URL_CHARS = 4 * 1024 * 1024;
+
 const compressImage = async (file: File): Promise<string> => {
+  if (file.size > 8 * 1024 * 1024) {
+    throw new Error("Файл слишком большой — выберите фото до 8 МБ.");
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -18,17 +25,22 @@ const compressImage = async (file: File): Promise<string> => {
       img.src = event.target?.result as string;
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 800;
-        const scale = MAX_WIDTH / img.width;
-        canvas.width = MAX_WIDTH;
-        canvas.height = Math.round(img.height * scale);
+        // Не растягиваем картинки уже MAX_WIDTH: scale > 1 только ухудшает качество и раздувает файл.
+        const scale = Math.min(1, MAX_WIDTH / img.width);
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext("2d");
         ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.7));
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+        if (dataUrl.length > MAX_DATA_URL_CHARS) {
+          reject(new Error("Не удалось сжать фото — выберите снимок с меньшим разрешением."));
+          return;
+        }
+        resolve(dataUrl);
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error("Не удалось прочитать изображение."));
     };
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error("Не удалось прочитать файл."));
   });
 };
 
