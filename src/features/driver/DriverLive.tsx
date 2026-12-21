@@ -16,6 +16,7 @@ import type { LatLng } from "@/core/geo";
 import type { AvailableOrderView, DriverStateView } from "@/shared/driver-types";
 import { ConfirmModal } from "@/core/widgets/ConfirmModal";
 import { IncomingOrderModal } from "./IncomingOrderModal";
+import { visibleAvailableOrders } from "./offerVisibility";
 import { useDriverDashboard } from "./useDriverDashboard";
 import { useDriverLocation } from "./useDriverLocation";
 
@@ -66,7 +67,7 @@ export function DriverLiveProvider({ children }: { children: ReactNode }) {
 
   const currentOrder = state?.currentOrder ?? null;
   const filteredAvailable = useMemo(
-    () => available.filter((order) => !declinedIds.has(order.id) && !handledIds.has(order.id)),
+    () => visibleAvailableOrders(available, declinedIds, handledIds),
     [available, declinedIds, handledIds],
   );
 
