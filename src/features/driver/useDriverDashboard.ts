@@ -17,12 +17,12 @@ export function useDriverDashboard() {
   const [error, setError] = useState<string | null>(null);
   const stateJson = useRef("");
   const availableJson = useRef("[]");
-  // Защита от наложения запросов: online/focus могут сработать во время poll.
-  const inFlight = useRef(false);
+  // Один запрос в полёте; reload() во время фонового опроса не пропускается,
+  // а ставит повтор — его вызователь дожидается в том же промисе.
+  const runRef = useRef<Promise<void> | null>(null);
+  const rerun = useRef(false);
 
-  const fetchOnce = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+  const loadOnce = useCallback(async () => {
     try {
       const next = await api.driver.state();
       const json = JSON.stringify(next);
@@ -44,10 +44,29 @@ export function useDriverDashboard() {
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Нет связи с сервером");
-    } finally {
-      inFlight.current = false;
     }
   }, []);
+
+  const fetchOnce = useCallback((): Promise<void> => {
+    if (runRef.current) {
+      // Явный reload() (после goOnline/accept/…) попал на идущий фоновый запрос:
+      // запоминаем повтор и возвращаем текущий промис — он дождётся и нашего обновления.
+      rerun.current = true;
+      return runRef.current;
+    }
+    const run = (async () => {
+      try {
+        do {
+          rerun.current = false;
+          await loadOnce();
+        } while (rerun.current);
+      } finally {
+        runRef.current = null;
+      }
+    })();
+    runRef.current = run;
+    return run;
+  }, [loadOnce]);
 
   useEffect(() => {
     let stopped = false;

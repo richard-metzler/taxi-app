@@ -38,6 +38,18 @@ test("клиент: уход с линии только по явному дей
   assert.ok(panels.includes('id="driver-go-offline"'), "кнопка «Уйти с линии» должна остаться в панели водителя");
 });
 
+test("клиент: опрос и позиция живут в layout и доступны на всех экранах водителя", () => {
+  // Водитель на линии не должен «терять связь», уходя в историю/настройки:
+  // polling и sendLocation подняты в общий layout, а не висят на /driver.
+  const layout = read("src/app/(driver)/layout.tsx");
+  assert.ok(layout.includes("DriverLiveProvider"), "layout водителя должен монтировать DriverLiveProvider");
+
+  const page = read("src/app/(driver)/driver/page.tsx");
+  assert.ok(page.includes("useDriverLive"), "страница водителя потребляет общий слой");
+  assert.ok(!page.includes("useDriverDashboard()"), "опрос не должен дублироваться на странице");
+  assert.ok(!page.includes("useDriverLocation("), "передача позиции не должна дублироваться на странице");
+});
+
 test("сервер: завершение поездки и фоновые задачи не меняют статус линии водителя", () => {
   const driverServer = read("src/server/driver.ts");
 

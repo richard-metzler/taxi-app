@@ -116,6 +116,8 @@ export async function registerWithPassword(input: {
   password: unknown;
   role?: unknown;
 }): Promise<SignInResult> {
+  // Неизвестная роль (опечатка, «admin») игнорируется — как и при входе
+  // (signInWithPassword): без распознанной роли регистрация идёт на роль по умолчанию.
   const role = requestedRole(input.role) ?? "passenger";
   const phone = validatedPhone(input.phone);
   const name = validatedName(input.name);

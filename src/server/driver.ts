@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { declinedOrders, driverLocations, drivers, orders, tariffs, users, vehicles, type Driver, type Order } from "@/db/schema";
 import { AppError, Errors } from "@/core/errors";
@@ -192,6 +192,14 @@ export async function listAvailableOrders(driver: Driver): Promise<AvailableOrde
   const latDelta = (MAX_PICKUP_DISTANCE_KM * 1000) / 111_320;
   const lngDelta = latDelta / Math.max(0.01, Math.cos((location.latitude * Math.PI) / 180));
 
+  // Сортировка по приближённому расстоянию (плоское приближение, только для порядка):
+  // иначе limit отбирал бы первые по времени заказы, и ближайшие могли не попасть
+  // в выборку и не доехать до точного slice(0, 10).
+  const pickupDistanceApprox = sql<number>`sqrt(
+    power((${orders.pickupLat} - ${location.latitude}) * 111320, 2) +
+    power((${orders.pickupLng} - ${location.longitude}) * 111320 * cos(radians(${location.latitude})), 2)
+  )`;
+
   const rows = await db
     .select({ order: orders, tariffName: tariffs.name })
     .from(orders)
@@ -209,7 +217,7 @@ export async function listAvailableOrders(driver: Driver): Promise<AvailableOrde
         declinedOrderIds.length > 0 ? notInArray(orders.id, declinedOrderIds) : undefined,
       ),
     )
-    .orderBy(asc(orders.createdAt))
+    .orderBy(pickupDistanceApprox, asc(orders.createdAt))
     .limit(200);
 
   return rows

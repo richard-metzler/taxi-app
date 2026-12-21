@@ -15,8 +15,7 @@ import { GlassCard, RoundAction, TuberBackdrop, TuberHeader } from "@/core/widge
 import { BottomNav, DRIVER_NAV, ErrorBanner } from "@/core/widgets/ui";
 import { SplashScreen } from "@/core/widgets/SplashScreen";
 import { useGeolocation } from "@/features/home/useGeolocation";
-import { useDriverDashboard } from "@/features/driver/useDriverDashboard";
-import { useDriverLocation } from "@/features/driver/useDriverLocation";
+import { useDriverLive } from "@/features/driver/DriverLive";
 import { ActiveOrderPanel, OfflinePanel, OnlinePanel } from "@/features/driver/DriverPanels";
 import { DriverSetup } from "@/features/driver/DriverSetup";
 import { IncomingOrderModal } from "@/features/driver/IncomingOrderModal";
@@ -36,10 +35,11 @@ export default function DriverHomePage() {
     clearStoredRole();
     router.push("/?switch=true");
   };
-  const { state, available, error, reload } = useDriverDashboard();
+  // Опрос и позиция приходят из layout (DriverLiveProvider): работают и на соседних
+  // экранах водителя, здесь только потребляем состояние.
+  const { state, available, error, reload, tracking } = useDriverLive();
   const { position: geoPosition, locate } = useGeolocation();
   const isOnline = state?.driver.isOnline ?? false;
-  const tracking = useDriverLocation(isOnline);
   // Позиция для карты: на линии её ведёт watchPosition, без линии — разовая геолокация.
   const userPosition = tracking.position ?? geoPosition;
 
@@ -187,7 +187,16 @@ export default function DriverHomePage() {
     setDeclinedIds((current) => new Set(current).add(orderId));
     void api.driver
       .declineOffer(orderId)
-      .catch(() => undefined)
+      .catch((cause: unknown) => {
+        // Отказ не дошёл: на сервере заказ остаётся в поиске — возвращаем его
+        // в список (модалка покажется заново), иначе он «завис» до перезагрузки.
+        setDeclinedIds((current) => {
+          const next = new Set(current);
+          next.delete(orderId);
+          return next;
+        });
+        fail(cause, "Не удалось отклонить заказ — он вернётся в список");
+      })
       .finally(() => void reload());
   };
 
@@ -373,7 +382,8 @@ export default function DriverHomePage() {
               setIncomingOrder(null);
               await reload();
             } catch (e) {
-              console.error("Ошибка отказа:", e);
+              // Ошибка не должна теряться: заказ останется в списке, водитель увидит причину.
+              fail(e, "Не удалось отклонить заказ");
             }
           }
           setDeclineModalOpen(false);
